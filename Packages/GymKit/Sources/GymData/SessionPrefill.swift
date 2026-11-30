@@ -60,6 +60,13 @@ extension WorkoutTemplate {
     /// guardara ese vínculo, los que no vienen de ninguna plantilla y se llaman igual que ella
     /// (al empezar desde una plantilla el entrenamiento toma su nombre).
     public func lastSession(before date: Date, in context: ModelContext) throws -> Workout? {
+        try sessions(before: date, limit: 1, in: context).first
+    }
+
+    /// Las últimas `limit` sesiones terminadas de esta plantilla antes de `date`, de la más
+    /// reciente a la más antigua, con el mismo criterio que `lastSession`.
+    public func sessions(before date: Date, limit: Int, in context: ModelContext) throws -> [Workout] {
+        guard limit > 0 else { return [] }
         let templateID = id
         let uses = try context.fetch(FetchDescriptor<WorkoutTemplateUse>())
         let ownWorkouts = Set(uses.filter { $0.templateID == templateID }.map(\.workoutID))
@@ -70,13 +77,14 @@ extension WorkoutTemplate {
             predicate: #Predicate { $0.endedAt != nil },
             sortBy: [SortDescriptor(\.startedAt, order: .reverse)]
         ))
-        return finished.first { workout in
+        let matching = finished.lazy.filter { workout in
             guard workout.startedAt < date, workout.exercises.contains(where: { !$0.sets.isEmpty }) else { return false }
             if ownWorkouts.contains(workout.id) { return true }
             return !linkedWorkouts.contains(workout.id)
                 && !nameKey.isEmpty
                 && ExerciseName.normalizedKey(workout.title) == nameKey
         }
+        return Array(matching.prefix(limit))
     }
 }
 
