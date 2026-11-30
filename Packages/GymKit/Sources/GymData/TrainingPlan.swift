@@ -41,6 +41,13 @@ public final class TrainingPlan {
         return plan
     }
 
+    /// El plan guardado, sin crearlo si aún no existe.
+    public static func savedConfig(in context: ModelContext) throws -> TrainingPlanConfig? {
+        var descriptor = FetchDescriptor<TrainingPlan>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first?.config
+    }
+
     /// Cambia el plan y lo marca como actualizado.
     public static func update(in context: ModelContext, now: Date = .now, _ change: (inout TrainingPlanConfig) -> Void) throws {
         let plan = try current(in: context, now: now)

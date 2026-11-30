@@ -79,11 +79,26 @@ extension Workout {
     /// esta plantilla (`WorkoutTemplate.lastSession`, emparejado con `PlanMatching`), no con
     /// la última vez que se hizo ese ejercicio en cualquier entrenamiento: el orden cambia
     /// el rendimiento (el primer ejercicio se hace descansado).
+    ///
+    /// Si el plan tiene activada la sobrecarga sorpresa, además elige al azar uno de los
+    /// ejercicios con valores sugeridos y guarda su subida (`ExerciseOverloadBump`).
     @discardableResult
     public static func start(
         in context: ModelContext,
         at date: Date = .now,
         from template: WorkoutTemplate
+    ) throws -> Workout {
+        var generator = SystemRandomNumberGenerator()
+        return try start(in: context, at: date, from: template, using: &generator)
+    }
+
+    /// Como `start(in:at:from:)`, con el generador de azar de la sobrecarga sorpresa (tests).
+    @discardableResult
+    public static func start<G: RandomNumberGenerator>(
+        in context: ModelContext,
+        at date: Date = .now,
+        from template: WorkoutTemplate,
+        using generator: inout G
     ) throws -> Workout {
         // Antes de tocar nada: si hay uno en curso no se crea ni se marca la plantilla.
         if try inProgress(in: context) != nil {
@@ -91,27 +106,51 @@ extension Workout {
         }
         let entries = template.orderedExercises
         let definitions = try entries.map { try $0.resolveDefinition(in: context) }
-        let previous = try template.lastSession(before: date, in: context)
-        let previousEntries = previous?.orderedExercises ?? []
-        let matches = PlanMatching.match(
-            planned: definitions.map { Optional($0.id) },
-            previous: previousEntries.map { $0.definition?.id }
-        )
+        let plannedIDs = definitions.map { Optional($0.id) }
+        // Sesiones anteriores de la rutina, de la más reciente a la más antigua: la primera da
+        // los valores sugeridos; las demás solo sirven para decidir si toca subir de peso.
+        let history = try template.sessions(before: date, limit: SurpriseOverload.sessionsAtTarget, in: context)
+        // Series de cada posición del entrenamiento nuevo en cada sesión anterior (`nil` si
+        // ese ejercicio no estaba o no tenía series).
+        let historySamples: [[[SetSample]?]] = history.map { session in
+            let sessionEntries = session.orderedExercises
+            let matches = PlanMatching.match(planned: plannedIDs, previous: sessionEntries.map { $0.definition?.id })
+            return matches.map { match in
+                guard let match, !sessionEntries[match].sets.isEmpty else { return nil }
+                return sessionEntries[match].samples
+            }
+        }
         let plan = zip(entries, definitions).enumerated().map { index, pair -> PlannedExercise in
             let (entry, definition) = pair
             var prefill: PrefillSource?
-            if let previous, let match = matches[index], !previousEntries[match].sets.isEmpty {
-                prefill = PrefillSource(workout: previous, samples: previousEntries[match].samples)
+            if let previous = history.first, let samples = historySamples[0][index] {
+                prefill = PrefillSource(workout: previous, samples: samples)
             }
             return PlannedExercise(definition: definition, targetSets: entry.targetSets, prefill: prefill)
         }
+
+        var overload: (index: Int, bump: OverloadBump)?
+        if try TrainingPlan.savedConfig(in: context)?.appliesSurpriseOverload == true {
+            let bumps = plan.indices.map { index -> OverloadBump? in
+                // Sesiones seguidas, desde la última, en las que estaba el ejercicio.
+                var exerciseHistory: [[SetSample]] = []
+                for session in historySamples {
+                    guard let samples = session[index] else { break }
+                    exerciseHistory.append(samples)
+                }
+                return SurpriseOverload.bump(history: exerciseHistory)
+            }
+            overload = SurpriseOverload.pick(from: bumps, using: &generator)
+        }
+
         let workout = try begin(
             in: context,
             at: date,
             title: ExerciseName.clean(template.name),
             intensity: .moderate,
             plan: plan,
-            templateID: template.id
+            templateID: template.id,
+            overload: overload
         )
         template.lastUsedAt = date
         return workout
@@ -141,7 +180,8 @@ extension Workout {
         title: String,
         intensity: WorkoutIntensity,
         plan: [PlannedExercise],
-        templateID: UUID?
+        templateID: UUID?,
+        overload: (index: Int, bump: OverloadBump)? = nil
     ) throws -> Workout {
         if try inProgress(in: context) != nil {
             throw WorkoutSessionError.alreadyInProgress
@@ -149,6 +189,7 @@ extension Workout {
         // Las series previstas y los valores sugeridos solo valen para el entrenamiento en curso.
         try ExerciseSetTarget.deleteAll(in: context)
         try ExercisePrefill.deleteAll(in: context)
+        try ExerciseOverloadBump.deleteAll(in: context)
         let workout = Workout(
             startedAt: date,
             title: title,
@@ -159,8 +200,11 @@ extension Workout {
         if let templateID {
             context.insert(WorkoutTemplateUse(workoutID: workout.id, templateID: templateID))
         }
-        for item in plan {
+        for (index, item) in plan.enumerated() {
             let exercise = workout.addExercise(item.definition)
+            if let overload, overload.index == index {
+                context.insert(ExerciseOverloadBump(workoutExerciseID: exercise.id, workoutID: workout.id, bump: overload.bump))
+            }
             if item.targetSets > 0 {
                 context.insert(ExerciseSetTarget(
                     workoutExerciseID: exercise.id,

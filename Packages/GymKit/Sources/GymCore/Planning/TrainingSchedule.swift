@@ -195,11 +195,38 @@ public struct TrainingPlanConfig: Codable, Equatable, Sendable {
     public var mode: PlanMode
     public var weekly: WeeklySchedule
     public var cycle: TrainingCycle
+    /// Sobrecarga progresiva sorpresa: al empezar un entrenamiento desde una plantilla, sube
+    /// sin avisar un ejercicio al azar (`SurpriseOverload`). Vale para semana y ciclo.
+    public var surpriseOverload: Bool
 
-    public init(mode: PlanMode = .none, weekly: WeeklySchedule = WeeklySchedule(), cycle: TrainingCycle) {
+    public init(
+        mode: PlanMode = .none,
+        weekly: WeeklySchedule = WeeklySchedule(),
+        cycle: TrainingCycle,
+        surpriseOverload: Bool = false
+    ) {
         self.mode = mode
         self.weekly = weekly
         self.cycle = cycle
+        self.surpriseOverload = surpriseOverload
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case mode, weekly, cycle, surpriseOverload
+    }
+
+    /// Los planes guardados antes de `surpriseOverload` no tienen esa clave: desactivada.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try container.decode(PlanMode.self, forKey: .mode)
+        weekly = try container.decode(WeeklySchedule.self, forKey: .weekly)
+        cycle = try container.decode(TrainingCycle.self, forKey: .cycle)
+        surpriseOverload = try container.decodeIfPresent(Bool.self, forKey: .surpriseOverload) ?? false
+    }
+
+    /// La sobrecarga sorpresa está activada y hay un plan (semana o ciclo) elegido.
+    public var appliesSurpriseOverload: Bool {
+        surpriseOverload && mode != .none
     }
 
     public static func empty(today: Date = .now, calendar: Calendar) -> TrainingPlanConfig {

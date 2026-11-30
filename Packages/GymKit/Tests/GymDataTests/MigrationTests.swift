@@ -55,6 +55,22 @@ private enum InstalledV5Plan: SchemaMigrationPlan {
     }
 }
 
+/// Plan de la versión con el plan de entrenamiento (V1–V6), la instalada antes de la sobrecarga sorpresa.
+private enum InstalledV6Plan: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] {
+        [GymSchemaV1.self, GymSchemaV2.self, GymSchemaV3.self, GymSchemaV4.self, GymSchemaV5.self, GymSchemaV6.self]
+    }
+    static var stages: [MigrationStage] {
+        [
+            .lightweight(fromVersion: GymSchemaV1.self, toVersion: GymSchemaV2.self),
+            .lightweight(fromVersion: GymSchemaV2.self, toVersion: GymSchemaV3.self),
+            .lightweight(fromVersion: GymSchemaV3.self, toVersion: GymSchemaV4.self),
+            .lightweight(fromVersion: GymSchemaV4.self, toVersion: GymSchemaV5.self),
+            .lightweight(fromVersion: GymSchemaV5.self, toVersion: GymSchemaV6.self),
+        ]
+    }
+}
+
 /// Comprueba que una base de datos creada por la versión anterior (V1) se abre con el
 /// esquema actual sin perder nada. Usa un archivo real, no memoria, porque la migración
 /// solo ocurre con un almacén en disco.
@@ -292,5 +308,56 @@ final class MigrationTests: XCTestCase {
         let day = try XCTUnwrap(calendar.dateInterval(of: .day, for: start))
         let done = try Workout.completedTemplatesByDay(in: day, calendar: calendar, context: context)
         XCTAssertEqual(done[day.start], [templateID])
+    }
+
+    func testStoreFromV6OpensWithCurrentSchemaKeepsPlanAndAddsSurpriseOverload() throws {
+        let url = directory.appendingPathComponent("GymTracker.store")
+        let calendar = GymCalendar.make()
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let templateID: UUID
+
+        do {
+            let schema = Schema(versionedSchema: GymSchemaV6.self)
+            let configuration = ModelConfiguration("GymTracker", schema: schema, url: url, cloudKitDatabase: .none)
+            let container = try ModelContainer(for: schema, migrationPlan: InstalledV6Plan.self, configurations: [configuration])
+            let context = ModelContext(container)
+            let template = WorkoutTemplate(name: "Pierna")
+            context.insert(template)
+            template.addExercise(try ExerciseDefinition.findOrCreate(named: "Sentadilla", in: context), targetSets: 1)
+            let workout = Workout(startedAt: start, title: "Pierna")
+            context.insert(workout)
+            context.insert(WorkoutTemplateUse(workoutID: workout.id, templateID: template.id))
+            workout.addExercise(try ExerciseDefinition.findOrCreate(named: "Sentadilla", in: context)).addSet(weightKg: 100, reps: 8)
+            try workout.finish(at: start.addingTimeInterval(3600))
+            // Plan guardado por la versión anterior: su JSON no tiene `surpriseOverload`.
+            var cycle = TrainingCycle(anchorDay: start, calendar: calendar)
+            cycle.append(templateID: template.id, today: start, calendar: calendar)
+            var json = try XCTUnwrap(JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(TrainingPlanConfig(mode: .cycle, cycle: cycle))
+            ) as? [String: Any])
+            json.removeValue(forKey: "surpriseOverload")
+            let plan = TrainingPlan(config: .empty(today: start, calendar: calendar), updatedAt: start)
+            plan.configData = try JSONSerialization.data(withJSONObject: json)
+            context.insert(plan)
+            try context.save()
+            templateID = template.id
+        }
+
+        let container = try GymPersistence.makeContainer(storeURL: url)
+        let context = ModelContext(container)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Workout>()), 1)
+        let config = try XCTUnwrap(try TrainingPlan.savedConfig(in: context))
+        XCTAssertEqual(config.mode, .cycle)
+        XCTAssertEqual(config.cycle.steps.map(\.templateID), [templateID])
+        XCTAssertFalse(config.surpriseOverload, "Desactivada hasta que el usuario la active")
+
+        // V7: al activarla, el siguiente entreno de la plantilla guarda su subida.
+        try TrainingPlan.update(in: context, now: start) { $0.surpriseOverload = true }
+        let template = try XCTUnwrap(try context.fetch(FetchDescriptor<WorkoutTemplate>()).first)
+        let next = try Workout.start(in: context, at: start.addingTimeInterval(86_400), from: template)
+        try context.save()
+        let bump = try XCTUnwrap(try context.fetch(FetchDescriptor<ExerciseOverloadBump>()).first)
+        XCTAssertEqual(bump.workoutExerciseID, next.orderedExercises.first?.id)
+        XCTAssertEqual(bump.bump, .addRep(setIndex: 0))
     }
 }
