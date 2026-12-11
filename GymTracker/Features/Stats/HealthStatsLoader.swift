@@ -20,6 +20,9 @@ final class HealthStatsLoader {
     }
 
     private(set) var state: State = .idle
+    /// Totales de Salud del tramo comparable del periodo anterior (ver
+    /// `StatsPeriod.comparableInterval`). `nil` mientras carga o si no hay con qué comparar.
+    private(set) var previousTotals: HealthTotals?
 
     private var loadedPeriod: StatsPeriod? {
         if case .loaded(let stats) = state { return stats.period }
@@ -35,17 +38,23 @@ final class HealthStatsLoader {
         // al refrescar el mismo periodo se mantienen hasta tener las nuevas.
         if loadedPeriod != period {
             state = .loading
+            previousTotals = nil
         }
 
         let now = Date.now
         guard let interval = period.elapsedInterval(now: now, calendar: calendar) else {
             state = .loaded(HealthPeriodStats(period: period, summaries: [], now: now, calendar: calendar))
+            previousTotals = nil
             return
         }
+        // Una sola consulta que cubre el tramo del periodo anterior y el actual, que son contiguos.
+        let comparable = period.previous(now: now, calendar: calendar)
+            .flatMap { period.comparableInterval(of: $0, now: now, calendar: calendar) }
+        let query = comparable.map { DateInterval(start: min($0.start, interval.start), end: interval.end) } ?? interval
 
         let result: Result<[HealthDaySummary], Error>
         do {
-            result = .success(try await service.dailySummaries(in: interval))
+            result = .success(try await service.dailySummaries(in: query))
         } catch {
             result = .failure(error)
         }
@@ -56,10 +65,13 @@ final class HealthStatsLoader {
         switch result {
         case .success(let summaries):
             state = .loaded(HealthPeriodStats(period: period, summaries: summaries, now: now, calendar: calendar))
+            previousTotals = comparable.map { HealthTotals.sum(summaries, in: $0) }
         case .failure(let error as HealthServiceError) where error == .unavailable:
             state = .unavailable
+            previousTotals = nil
         case .failure(let error):
             state = .failed(error.localizedDescription)
+            previousTotals = nil
         }
     }
 }

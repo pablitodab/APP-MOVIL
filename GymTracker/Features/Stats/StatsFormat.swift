@@ -29,38 +29,28 @@ enum StatsFormat {
         return rest == 0 ? "\(hours) h" : "\(hours) h \(String(format: "%02d", rest)) min"
     }
 
-    /// Título del periodo visible: "Esta semana", "3 nov – 9 nov 2025", "Octubre de 2025"...
+    /// Título del periodo visible: "8 – 14 dic 2026", "Diciembre de 2026", "2026".
     static func periodTitle(_ period: StatsPeriod, calendar: Calendar) -> String {
-        if period.isCurrent {
-            switch period.range {
-            case .week: return "Esta semana"
-            case .month: return "Este mes"
-            case .sixMonths: return "Últimas 26 semanas"
-            case .year: return "Últimos 12 meses"
-            }
-        }
         let start = period.interval.start
         let lastDay = calendar.date(byAdding: .day, value: -1, to: period.interval.end) ?? start
         switch period.range {
         case .week:
-            let from = start.formatted(dateStyle(.dateTime.day().month(.abbreviated), calendar: calendar))
+            let sameMonth = calendar.isDate(start, equalTo: lastDay, toGranularity: .month)
+            let from = start.formatted(dateStyle(sameMonth ? .dateTime.day() : .dateTime.day().month(.abbreviated), calendar: calendar))
             let to = lastDay.formatted(dateStyle(.dateTime.day().month(.abbreviated).year(), calendar: calendar))
             return "\(from) – \(to)"
         case .month:
             return capitalized(start.formatted(dateStyle(.dateTime.month(.wide).year(), calendar: calendar)))
-        case .sixMonths, .year:
-            let style = dateStyle(.dateTime.month(.abbreviated).year(), calendar: calendar)
-            return "\(start.formatted(style)) – \(lastDay.formatted(style))"
+        case .year:
+            return start.formatted(dateStyle(.dateTime.year(), calendar: calendar))
         }
     }
 
-    /// Etiqueta de una barra seleccionada: "Jueves, 13 nov", "Semana del 3 nov", "Octubre de 2025".
+    /// Etiqueta de una barra seleccionada: "Jueves, 13 nov" u "Octubre de 2025".
     static func bucketTitle(_ bucket: DateInterval, range: StatsRange, calendar: Calendar) -> String {
         switch range {
         case .week, .month:
             return capitalized(bucket.start.formatted(dateStyle(.dateTime.weekday(.wide).day().month(.abbreviated), calendar: calendar)))
-        case .sixMonths:
-            return "Semana del " + bucket.start.formatted(dateStyle(.dateTime.day().month(.abbreviated), calendar: calendar))
         case .year:
             return capitalized(bucket.start.formatted(dateStyle(.dateTime.month(.wide).year(), calendar: calendar)))
         }
@@ -74,10 +64,27 @@ enum StatsFormat {
 extension StatsRange {
     var title: String {
         switch self {
-        case .week: return "Semana"
-        case .month: return "Mes"
-        case .sixMonths: return "6 meses"
-        case .year: return "Año"
+        case .week: return "Semanal"
+        case .month: return "Mensual"
+        case .year: return "Anual"
+        }
+    }
+
+    /// Texto junto a la diferencia de cada métrica.
+    var previousLabel: String {
+        switch self {
+        case .week: return "vs. semana anterior"
+        case .month: return "vs. mes anterior"
+        case .year: return "vs. año anterior"
+        }
+    }
+
+    /// Nombre del periodo en curso, para los textos de ayuda.
+    var currentName: String {
+        switch self {
+        case .week: return "la semana"
+        case .month: return "el mes"
+        case .year: return "el año"
         }
     }
 }

@@ -4,12 +4,12 @@ import SwiftData
 import GymCore
 import GymData
 
-/// Pestaña "Progreso": calendario con racha semanal y estadísticas del periodo.
+/// Pestaña "Progreso": periodo semanal, mensual o anual con su calendario, métricas frente
+/// al periodo anterior, mapa de músculos e historial de entrenamientos.
 ///
-/// - Calendario y racha: entrenamientos terminados guardados en la app (SwiftData).
-/// - Tiempo de entrenamiento: también de la app (más fiable que Salud sin Apple Watch).
+/// - Calendario, racha, entrenos y tiempo: entrenamientos terminados de la app (SwiftData).
 /// - Pasos, distancia, minutos de ejercicio y calorías: de Salud vía `HealthService`.
-/// - Series por músculo: series efectivas de la app y músculos del catálogo.
+/// - Músculos: series efectivas de la app y músculos del catálogo.
 struct StatsScreen: View {
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt)
     private var finishedWorkouts: [Workout]
@@ -22,38 +22,56 @@ struct StatsScreen: View {
     @State private var health = HealthStatsLoader()
     @State private var range: StatsRange = .week
     @State private var offset = 0
+    @State private var path = NavigationPath()
 
     private let calendar = GymCalendar.make()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(spacing: 20) {
-                        TrainingCalendarCard(workoutDates: finishedWorkouts.map(\.startedAt), calendar: calendar)
-
-                        if let period = StatsPeriod(range: range, offset: offset, now: .now, calendar: calendar) {
-                            PeriodStatsSection(
-                                period: period,
-                                range: $range,
-                                offset: $offset,
-                                health: health,
-                                training: TrainingPeriodStats(period: period, workouts: workoutSpans, calendar: calendar),
-                                calendar: calendar
-                            )
-                            .task(id: period.interval) {
-                                await health.load(period: period, service: healthService, calendar: calendar)
+                        Picker("Periodo", selection: rangeSelection) {
+                            ForEach(StatsRange.allCases) { range in
+                                Text(range.title).tag(range)
                             }
+                        }
+                        .pickerStyle(.segmented)
+
+                        if let period = currentPeriod {
+                            TrainingCalendarCard(
+                                period: period,
+                                workoutDates: finishedWorkouts.map(\.startedAt),
+                                calendar: calendar,
+                                onPrevious: { offset -= 1 },
+                                onNext: { offset = min(0, offset + 1) },
+                                onSelectMonth: showMonth
+                            )
+
+                            MetricCardsSection(values: metricValues(in: period))
+                                .task(id: period.interval) {
+                                    await health.load(period: period, service: healthService, calendar: calendar)
+                                }
 
                             MuscleSetsCard(stats: muscleSets(in: period), calendar: calendar)
                                 .id(Self.muscleSetsAnchor)
+
+                            PeriodWorkoutsCard(
+                                workouts: Array(finishedWorkouts.filter { period.interval.contains($0.startedAt) }.reversed()),
+                                totalCount: finishedWorkouts.count
+                            )
                         }
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 24)
+                    .animation(.snappy(duration: 0.25), value: range)
                 }
                 #if DEBUG
                 .task {
+                    if let raw = ScreenshotMode.statsRange, let initial = StatsRange(rawValue: raw) { range = initial }
+                    if let raw = ScreenshotMode.openMetric, let metric = StatsMetric(rawValue: raw), path.isEmpty {
+                        path.append(ProgressRoute.metric(metric))
+                    }
                     guard ScreenshotMode.scrollsToMuscleSets else { return }
                     // Tras el primer layout; si no, `scrollTo` no encuentra la tarjeta.
                     try? await Task.sleep(for: .milliseconds(500))
@@ -61,7 +79,18 @@ struct StatsScreen: View {
                 }
                 #endif
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Theme.screenBackground)
+            .navigationDestination(for: ProgressRoute.self) { route in
+                switch route {
+                case .metric(let metric):
+                    if let period = currentPeriod {
+                        MetricDetailView(metric: metric, values: metricValues(in: period))
+                    }
+                case .history:
+                    WorkoutHistoryScreen()
+                }
+            }
+            .workoutRouteDestinations(path: $path)
             .navigationTitle("Progreso")
             .toolbar {
                 if healthService is ShortcutsHealthService {
@@ -88,9 +117,48 @@ struct StatsScreen: View {
         }
     }
 
+    private var currentPeriod: StatsPeriod? {
+        StatsPeriod(range: range, offset: offset, now: .now, calendar: calendar)
+    }
+
     private func reloadHealth() async {
-        guard let period = StatsPeriod(range: range, offset: offset, now: .now, calendar: calendar) else { return }
+        guard let period = currentPeriod else { return }
         await health.load(period: period, service: healthService, calendar: calendar)
+    }
+
+    /// Desde la vista anual: abre el mes tocado.
+    private func showMonth(_ monthStart: Date) {
+        let now = Date.now
+        guard
+            let thisMonth = calendar.dateInterval(of: .month, for: now)?.start,
+            let months = calendar.dateComponents([.month], from: thisMonth, to: monthStart).month,
+            months <= 0
+        else { return }
+        range = .month
+        offset = months
+    }
+
+    /// Al cambiar de rango se vuelve al periodo actual.
+    private var rangeSelection: Binding<StatsRange> {
+        Binding(get: { range }, set: { newValue in
+            range = newValue
+            offset = 0
+        })
+    }
+
+    private func metricValues(in period: StatsPeriod) -> PeriodMetricValues {
+        let spans = workoutSpans
+        let now = Date.now
+        let previousTraining = period.previous(now: now, calendar: calendar)
+            .flatMap { period.comparableInterval(of: $0, now: now, calendar: calendar) }
+            .map { TrainingTotals(workouts: spans, in: $0) }
+        return PeriodMetricValues(
+            period: period,
+            training: TrainingPeriodStats(period: period, workouts: spans, calendar: calendar),
+            previousTraining: previousTraining,
+            health: health,
+            calendar: calendar
+        )
     }
 
     private static let muscleSetsAnchor = "muscleSets"
@@ -122,9 +190,11 @@ struct StatsScreen: View {
     StatsScreen()
         .modelContainer(PreviewData.container)
         .environment(\.healthService, StatsPreviewData.healthService)
+        .environment(WorkoutLauncher())
 }
 
 #Preview("Sin Salud") {
     StatsScreen()
         .modelContainer(PreviewData.container)
+        .environment(WorkoutLauncher())
 }
