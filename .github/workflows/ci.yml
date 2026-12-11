@@ -3,9 +3,6 @@ name: CI
 on:
   push:
     branches: [main]
-    # Una etiqueta ipa-* compila ese commit y publica el IPA como Release del repo:
-    # descarga directa, sin iniciar sesión en GitHub y sin caducar a los 30 días.
-    tags: ['ipa-*']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
@@ -21,8 +18,9 @@ permissions:
 jobs:
   core-tests:
     name: GymCore tests (Linux)
-    # Añadir una etiqueta no cambia el código: no repetir los jobs obligatorios.
-    if: github.event.action != 'labeled'
+    # Añadir una etiqueta no cambia el código: no repetir los jobs obligatorios,
+    # salvo la de publicar el IPA, que necesita compilarlo.
+    if: github.event.action != 'labeled' || github.event.label.name == 'publicar-ipa'
     runs-on: ubuntu-latest
     container: swift:6.0
     timeout-minutes: 15
@@ -77,9 +75,15 @@ jobs:
           retention-days: 7
 
   release:
+    # Los artefactos de Actions exigen iniciar sesión en GitHub, llegan en .zip y caducan
+    # a los 30 días. En el PR que reúne todo (el IPA conjunto), la etiqueta `publicar-ipa`
+    # publica además cada IPA como Release: enlace directo, sin cuenta y sin caducidad.
     name: Publicar IPA en Releases
     needs: ios
-    if: startsWith(github.ref, 'refs/tags/ipa-')
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'publicar-ipa')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -93,15 +97,16 @@ jobs:
       - name: Crear la Release con el IPA
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
           BUILD: ${{ github.run_number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          gh release create "$TAG" dist/GymTracker.ipa \
+          gh release create "ipa-$BUILD" dist/GymTracker.ipa \
             --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
+            --target "$HEAD_SHA" \
             --latest \
-            --title "GymTracker build $BUILD ($TAG)" \
-            --notes "IPA para instalar con Sideloadly. Build $BUILD (se ve en Progreso > diagnóstico). Commit $GITHUB_SHA."
+            --title "GymTracker build $BUILD" \
+            --notes "IPA para instalar con Sideloadly. Build $BUILD (se ve en Progreso > diagnóstico). PR #$PR, commit $HEAD_SHA."
 
   smoke:
     name: Prueba en simulador (bajo demanda)
