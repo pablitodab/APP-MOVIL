@@ -94,6 +94,9 @@ extension GymBackup {
                     )
                 }
                 .sorted { $0.workoutExerciseID.uuidString < $1.workoutExerciseID.uuidString },
+            exerciseKinds: try context.fetch(FetchDescriptor<ExerciseKindSetting>())
+                .map { ExerciseKindRecord(definitionID: $0.definitionID, kindRaw: $0.kindRaw) }
+                .sorted { $0.definitionID.uuidString < $1.definitionID.uuidString },
             healthBridge: healthBridge
         )
     }
@@ -146,6 +149,7 @@ extension GymBackup {
         try deleteAll(ExercisePrefill.self, in: context)
         try deleteAll(TrainingPlan.self, in: context)
         try deleteAll(ExerciseOverloadBump.self, in: context)
+        try deleteAll(ExerciseKindSetting.self, in: context)
     }
 
     private static func deleteAll<T: PersistentModel>(_ type: T.Type, in context: ModelContext) throws {
@@ -281,6 +285,11 @@ extension GymBackup {
             bump.setIndex = record.setIndex
             bump.amountKg = record.amountKg
             context.insert(bump)
+        }
+        for record in exerciseKinds {
+            let setting = ExerciseKindSetting(definitionID: record.definitionID, kind: .weightReps)
+            setting.kindRaw = record.kindRaw
+            context.insert(setting)
         }
     }
 }

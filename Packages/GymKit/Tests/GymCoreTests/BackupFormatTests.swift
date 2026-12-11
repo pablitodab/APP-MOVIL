@@ -52,6 +52,7 @@ final class BackupFormatTests: XCTestCase {
             exercisePrefills: [.init(workoutExerciseID: exerciseID, workoutID: workoutID, sourceWorkoutID: UUID(), sourceDate: base, samplesData: Data("[]".utf8))],
             trainingPlans: [.init(id: UUID(), configData: Data("{\"mode\":\"cycle\"}".utf8), updatedAt: exact)],
             overloadBumps: [.init(workoutExerciseID: exerciseID, workoutID: workoutID, kindRaw: "weight", setIndex: 0, amountKg: 2.5)],
+            exerciseKinds: [.init(definitionID: bench, kindRaw: ExerciseKind.bodyweight.rawValue)],
             healthBridge: bridge
         )
     }
@@ -75,6 +76,7 @@ final class BackupFormatTests: XCTestCase {
         XCTAssertEqual(once.healthBridge, original.healthBridge)
         XCTAssertEqual(once.trainingPlans, original.trainingPlans)
         XCTAssertEqual(once.overloadBumps, original.overloadBumps)
+        XCTAssertEqual(once.exerciseKinds, original.exerciseKinds)
         XCTAssertEqual(once.cardioSessions.map(\.id), original.cardioSessions.map(\.id))
     }
 
@@ -98,6 +100,7 @@ final class BackupFormatTests: XCTestCase {
         XCTAssertEqual(backup.workouts.count, 1)
         XCTAssertNil(backup.workouts[0].endedAt)
         XCTAssertEqual(backup.templates, [])
+        XCTAssertEqual(backup.exerciseKinds, [], "Copia anterior a V8: todo es de repeticiones y peso")
         XCTAssertNil(backup.healthBridge)
         XCTAssertEqual(backup.summary.inProgressWorkouts, 1)
     }

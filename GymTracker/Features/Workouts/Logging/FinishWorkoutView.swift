@@ -44,6 +44,8 @@ struct FinishWorkoutView: View {
             Form {
                 summarySection
 
+                WorkoutRecordsSection(records: workout.personalRecords())
+
                 Section("Horario") {
                     DatePicker("Inicio", selection: $start, in: ...end)
                     DatePicker("Fin", selection: $end, in: start...)
@@ -111,6 +113,9 @@ struct FinishWorkoutView: View {
             LabeledContent("Ejercicios", value: "\(workout.exercises.count)")
             LabeledContent("Series efectivas", value: "\(totals.workingSets)")
             LabeledContent("Volumen", value: WorkoutFormat.volume(totals.volumeKg))
+            if totals.totalSeconds > 0 {
+                LabeledContent("Tiempo en series", value: WorkoutFormat.seconds(totals.totalSeconds))
+            }
         } footer: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 if totals.isEmpty {

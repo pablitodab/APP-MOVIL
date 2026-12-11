@@ -26,6 +26,8 @@ struct WorkoutExercisesEditor: View {
 
     @Environment(\.modelContext) private var context
     @State private var showingPicker = false
+    /// Récord batido al marcar la última serie (se ve unos segundos).
+    @State private var recordToast: RecordAnnouncement?
     @State private var drafts: PendingSetDrafts
     @State private var openChoice: OpenChoice = .automatic
     @Query private var setTargets: [ExerciseSetTarget]
@@ -94,7 +96,8 @@ struct WorkoutExercisesEditor: View {
                         onFinishedExercise: { withAnimation(.snappy) { openChoice = .automatic } },
                         onShowHistory: { historyDefinition = exercise.definition },
                         onReorder: { isReordering = true },
-                        onDelete: { delete(exercise) }
+                        onDelete: { delete(exercise) },
+                        onRecord: { records in announce(records, for: exercise) }
                     )
                 }
 
@@ -118,6 +121,23 @@ struct WorkoutExercisesEditor: View {
             }
         }
         .listSectionSpacing(.compact)
+        .overlay(alignment: .top) {
+            if let recordToast {
+                RecordToast(exerciseName: recordToast.exerciseName, records: recordToast.records)
+                    .padding(.horizontal, Theme.Spacing.l)
+                    .padding(.top, Theme.Spacing.s)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .onTapGesture { withAnimation(.snappy) { self.recordToast = nil } }
+                    .id(recordToast.id)
+            }
+        }
+        .sensoryFeedback(.success, trigger: recordToast?.id) { _, new in new != nil }
+        .task(id: recordToast?.id) {
+            guard recordToast != nil else { return }
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy) { recordToast = nil }
+        }
         .environment(\.editMode, .constant(isReordering ? .active : .inactive))
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
@@ -219,6 +239,13 @@ struct WorkoutExercisesEditor: View {
         return Dictionary(setTargets.map { ($0.workoutExerciseID, $0.targetSets) }, uniquingKeysWith: { max($0, $1) })
     }
 
+    private func announce(_ records: [PersonalRecord], for exercise: WorkoutExercise) {
+        guard !records.isEmpty else { return }
+        withAnimation(.snappy) {
+            recordToast = RecordAnnouncement(exerciseName: exercise.name, records: records)
+        }
+    }
+
     private func delete(_ exercise: WorkoutExercise) {
         guard let index = workout.orderedExercises.firstIndex(where: { $0.id == exercise.id }) else { return }
         workout.deleteExercises(atOffsets: [index], in: context)
@@ -228,6 +255,13 @@ struct WorkoutExercisesEditor: View {
     private func hideKeyboard() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
+}
+
+/// Récord recién batido que se anuncia con `RecordToast`.
+private struct RecordAnnouncement: Equatable {
+    let id = UUID()
+    let exerciseName: String
+    let records: [PersonalRecord]
 }
 
 /// Un ejercicio con sus series. En el entrenamiento en curso se pliega a una cabecera con
@@ -251,13 +285,16 @@ private struct ExerciseEditorSection: View {
     let onShowHistory: () -> Void
     let onReorder: () -> Void
     let onDelete: () -> Void
+    /// Se ha marcado una serie que bate algún récord personal.
+    let onRecord: ([PersonalRecord]) -> Void
 
     @Environment(\.modelContext) private var context
     @Environment(RestTimer.self) private var restTimer: RestTimer?
 
     var body: some View {
+        let kind = exercise.kind
         let sets = exercise.orderedSets
-        let pending = pendingSamples
+        let pending = pendingSamples(kind: kind)
         let labels = SetNumbering.labels(for: sets.map(\.effort) + pending.map(\.effort))
         Section {
             ExerciseHeaderRow(
@@ -276,13 +313,14 @@ private struct ExerciseEditorSection: View {
 
             if isOpen {
                 if !sets.isEmpty || !pending.isEmpty {
-                    SetColumnsHeader(showsCheck: isLive)
+                    SetColumnsHeader(kind: kind, showsCheck: isLive)
                         .sensoryFeedback(.impact(weight: .light), trigger: exercise.sets.count)
                         .deleteDisabled(true)
                 }
                 ForEach(Array(sets.enumerated()), id: \.element.id) { index, set in
                     SetEditorRow(
                         set: set,
+                        kind: kind,
                         label: labels[index],
                         check: isLive ? (index == sets.count - 1 ? .undo : .done) : nil,
                         onCheck: uncompleteLast
@@ -296,11 +334,11 @@ private struct ExerciseEditorSection: View {
                         label: labels[position],
                         isSuggestion: drafts.sample(exercise: exercise.id, position: position) == nil,
                         sample: Binding(
-                            get: { drafts.sample(exercise: exercise.id, position: position) ?? sample },
+                            get: { draft(position: position, kind: kind) ?? sample },
                             set: { drafts.set($0, exercise: exercise.id, position: position) }
                         ),
                         isNext: index == 0,
-                        onComplete: { complete(sample: drafts.sample(exercise: exercise.id, position: position) ?? sample, position: position) }
+                        onComplete: { complete(sample: draft(position: position, kind: kind) ?? sample, position: position) }
                     )
                 }
                 .onDelete(perform: deletePending)
@@ -313,24 +351,51 @@ private struct ExerciseEditorSection: View {
                 .deleteDisabled(true)
             }
         } footer: {
-            if isOpen, let previous = previousSummary {
-                Text(previous)
+            if isOpen, let footer = footerText(kind: kind) {
+                Text(footer)
             }
         }
     }
 
+    /// Lo que el usuario escribió en una serie pendiente, con el tipo del ejercicio (los
+    /// borradores no lo guardan).
+    private func draft(position: Int, kind: ExerciseKind) -> SetSample? {
+        guard var sample = drafts.sample(exercise: exercise.id, position: position) else { return nil }
+        sample.kind = kind
+        return sample
+    }
+
+    private func footerText(kind: ExerciseKind) -> String? {
+        let hint = kind == .bodyweight ? "± kg: lastre en positivo, asistencia (máquina o goma) en negativo, vacío si solo es tu peso." : nil
+        let lines = [previousSummary(kind: kind), hint].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
     /// Valores sugeridos de la sesión anterior con el incremento elegido o, si este es el
     /// ejercicio de la sobrecarga sorpresa, con su subida en lugar del incremento.
-    private var suggestedPrevious: [SetSample] {
-        guard let prefill else { return [] }
-        if let overload { return overload.apply(to: prefill.samples) }
-        return progression.apply(to: prefill.samples)
+    private func suggestedPrevious(kind: ExerciseKind) -> [SetSample] {
+        if let overload { return overload.apply(to: prefillSamples(kind: kind)) }
+        return progression.apply(to: prefillSamples(kind: kind))
+    }
+
+    /// Series de la sesión anterior con el tipo del ejercicio (los valores sugeridos
+    /// guardados antes de existir tipos no lo llevan).
+    private func prefillSamples(kind: ExerciseKind) -> [SetSample] {
+        (prefill?.samples ?? []).map { sample in
+            var sample = sample
+            sample.kind = kind
+            return sample
+        }
     }
 
     /// Series pendientes rellenadas con la sesión anterior (sin los cambios del usuario).
-    private var pendingSamples: [SetSample] {
+    private func pendingSamples(kind: ExerciseKind) -> [SetSample] {
         guard isLive, let targetSets else { return [] }
-        return exercise.plannedSets(target: targetSets, previous: suggestedPrevious)
+        return exercise.plannedSets(target: targetSets, previous: suggestedPrevious(kind: kind)).map { sample in
+            var sample = sample
+            sample.kind = kind
+            return sample
+        }
     }
 
     private var pendingCount: Int {
@@ -341,11 +406,15 @@ private struct ExerciseEditorSection: View {
     // MARK: Acciones
 
     private func complete(sample: SetSample, position: Int) {
+        // La marca a batir se calcula antes de guardar la serie: los entrenos anteriores y
+        // las series ya hechas hoy.
+        let previous = (exercise.definition?.samples(before: workout) ?? []) + exercise.samples
         perform("marcar serie") {
             try exercise.completeSet(sample, in: context)
             drafts.remove(exercise: exercise.id, position: position)
         }
         restTimer?.start()
+        onRecord(PersonalRecords.beaten(by: sample, previous: previous))
         if pendingCount == 0 { onFinishedExercise() }
     }
 
@@ -404,16 +473,16 @@ private struct ExerciseEditorSection: View {
 
     /// "Sesión anterior de la rutina (mar, 11 nov): 80 × 8 · 80 × 6" si las series salen de
     /// ahí; si no, "Última vez (…)" del ejercicio en cualquier entrenamiento, solo como dato.
-    private var previousSummary: String? {
+    private func previousSummary(kind: ExerciseKind) -> String? {
         if isLive, let prefill {
-            let base = "Sesión anterior de la rutina (\(WorkoutFormat.day(prefill.sourceDate))): \(WorkoutFormat.sets(prefill.samples))"
+            let base = "Sesión anterior de la rutina (\(WorkoutFormat.day(prefill.sourceDate))): \(WorkoutFormat.sets(prefillSamples(kind: kind)))"
             // La subida sorpresa no se anuncia; tampoco se atribuye al incremento elegido.
-            guard overload == nil, let step = progression.shortLabel else { return base }
+            guard overload == nil, let step = progression.shortLabel(for: kind) else { return base }
             return base + ". Sugerido con \(step)."
         }
         guard let previous = exercise.definition?.previousEntry(before: workout),
               let date = previous.performedAt else { return nil }
-        return "Última vez (\(WorkoutFormat.day(date))): \(WorkoutFormat.sets(previous.samples))"
+        return "Última vez (\(WorkoutFormat.day(date))): \(WorkoutFormat.sets(previous.samples(kind: kind)))"
     }
 }
 
@@ -518,6 +587,7 @@ private enum SetRowMetrics {
 
 /// Títulos de columna encima de las series.
 private struct SetColumnsHeader: View {
+    let kind: ExerciseKind
     let showsCheck: Bool
 
     var body: some View {
@@ -526,11 +596,15 @@ private struct SetColumnsHeader: View {
                 .frame(width: SetRowMetrics.badgeSize)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            Text("KG").frame(maxWidth: .infinity)
-            Text(SetRowMetrics.separator)
-                .font(.subheadline.weight(.semibold))
-                .hidden()
-            Text("REPS").frame(maxWidth: .infinity)
+            if kind == .duration {
+                Text("SEGUNDOS").frame(maxWidth: .infinity)
+            } else {
+                Text(kind == .bodyweight ? "± KG" : "KG").frame(maxWidth: .infinity)
+                Text(SetRowMetrics.separator)
+                    .font(.subheadline.weight(.semibold))
+                    .hidden()
+                Text("REPS").frame(maxWidth: .infinity)
+            }
             if showsCheck {
                 Text("✓")
                     .frame(width: SetRowMetrics.checkWidth)
@@ -596,6 +670,41 @@ private struct SetFieldCell<Content: View>: View {
     }
 }
 
+/// Campos de valor de una serie según el tipo de ejercicio: kg × reps, ± kg × reps
+/// (peso corporal: lastre o asistencia) o solo segundos (por tiempo).
+private struct SetValueFields: View {
+    let kind: ExerciseKind
+    @Binding var weightKg: Double
+    @Binding var reps: Double
+    let side: BodySide
+    var isDimmed = false
+    let separatorStyle: HierarchicalShapeStyle
+
+    var body: some View {
+        switch kind {
+        case .duration:
+            SetFieldCell(side: side, isDimmed: isDimmed) {
+                NumberField("seg", value: $reps, allowsDecimals: false, range: 0...36_000)
+            }
+        case .weightReps, .bodyweight:
+            SetFieldCell(isDimmed: isDimmed) {
+                if kind == .bodyweight {
+                    NumberField("±kg", value: $weightKg, range: -500...1000)
+                } else {
+                    NumberField("kg", value: $weightKg, range: 0...1000)
+                }
+            }
+            Text(SetRowMetrics.separator)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(separatorStyle)
+                .accessibilityHidden(true)
+            SetFieldCell(side: side, isDimmed: isDimmed) {
+                NumberField("reps", value: $reps, allowsDecimals: false, range: 0...999)
+            }
+        }
+    }
+}
+
 /// Botón ✓ de la derecha de cada serie.
 private struct SetCheckButton: View {
     enum Status {
@@ -650,6 +759,7 @@ private struct SetCheckButton: View {
 /// Serie guardada (hecha): peso y repeticiones editables y, en el entreno en curso, ✓ verde.
 private struct SetEditorRow: View {
     @Bindable var set: WorkoutSet
+    let kind: ExerciseKind
     let label: String
     /// `nil` al editar un entrenamiento ya terminado (no hay nada que marcar).
     let check: SetCheckButton.Status?
@@ -658,16 +768,7 @@ private struct SetEditorRow: View {
     var body: some View {
         HStack(spacing: SetRowMetrics.spacing) {
             SetOptionsMenu(label: label, effort: $set.effort, side: $set.side)
-            SetFieldCell {
-                NumberField("kg", value: $set.weightKg, range: 0...1000)
-            }
-            Text(SetRowMetrics.separator)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            SetFieldCell(side: set.side) {
-                NumberField("reps", value: repsBinding, allowsDecimals: false, range: 0...999)
-            }
+            SetValueFields(kind: kind, weightKg: $set.weightKg, reps: repsBinding, side: set.side, separatorStyle: .secondary)
             if let check {
                 SetCheckButton(state: check, label: label, action: onCheck)
             }
@@ -699,19 +800,17 @@ private struct PendingSetRow: View {
         HStack(spacing: SetRowMetrics.spacing) {
             SetOptionsMenu(label: label, effort: $sample.effort, side: $sample.side)
                 .opacity(isNext ? 1 : 0.5)
-            SetFieldCell(isDimmed: !isNext || isSuggestion) {
-                NumberField("kg", value: $sample.weightKg, range: 0...1000)
-            }
-            Text(SetRowMetrics.separator)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-            SetFieldCell(side: sample.side, isDimmed: !isNext || isSuggestion) {
-                NumberField("reps", value: repsBinding, allowsDecimals: false, range: 0...999)
-            }
+            SetValueFields(
+                kind: sample.kind,
+                weightKg: $sample.weightKg,
+                reps: repsBinding,
+                side: sample.side,
+                isDimmed: !isNext || isSuggestion,
+                separatorStyle: .tertiary
+            )
             SetCheckButton(state: canComplete ? .ready : .waiting, label: label, action: onComplete)
                 .accessibilityValue(isSuggestion ? "\(WorkoutFormat.set(sample)), sugerido" : WorkoutFormat.set(sample))
-                .accessibilityHint(isNext && sample.reps == 0 ? "Escribe las repeticiones para marcarla" : "")
+                .accessibilityHint(isNext && sample.reps == 0 ? (sample.kind == .duration ? "Escribe los segundos para marcarla" : "Escribe las repeticiones para marcarla") : "")
         }
         .buttonStyle(.borderless)
         .listRowInsets(SetRowMetrics.insets)

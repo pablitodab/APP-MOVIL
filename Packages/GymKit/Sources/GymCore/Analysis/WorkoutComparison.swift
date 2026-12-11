@@ -94,6 +94,27 @@ public struct WorkoutComparison: Equatable, Sendable {
         public var estimatedOneRepMax: MetricComparison {
             MetricComparison(baseline: baseline?.estimatedOneRepMaxKg, current: current?.estimatedOneRepMaxKg)
         }
+
+        /// Tipo del ejercicio (`ExerciseKind`), según sus series.
+        public var kind: ExerciseKind {
+            current?.kind ?? baseline?.kind ?? .weightReps
+        }
+
+        /// Segundos de la serie más larga (ejercicios por tiempo).
+        public var longestSetSeconds: MetricComparison {
+            MetricComparison(
+                baseline: baseline?.topSet?.durationSeconds.map(Double.init),
+                current: current?.topSet?.durationSeconds.map(Double.init)
+            )
+        }
+
+        public var totalSeconds: MetricComparison {
+            MetricComparison(baseline: baseline.map { Double($0.totalSeconds) }, current: current.map { Double($0.totalSeconds) })
+        }
+
+        public var totalReps: MetricComparison {
+            MetricComparison(baseline: baseline.map { Double($0.totalReps) }, current: current.map { Double($0.totalReps) })
+        }
     }
 
     public let duration: MetricComparison

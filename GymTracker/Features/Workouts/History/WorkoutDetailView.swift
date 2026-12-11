@@ -30,6 +30,7 @@ struct WorkoutDetailView: View {
     var body: some View {
         List {
             summarySection
+            WorkoutRecordsSection(records: workout.personalRecords())
             healthSection
 
             ForEach(workout.orderedExercises) { exercise in
@@ -142,7 +143,9 @@ struct WorkoutDetailView: View {
                         value: "\(totals.workingSets)",
                         systemImage: "list.bullet",
                         tint: .teal,
-                        detail: "\(totals.totalReps) reps"
+                        detail: totals.totalSeconds > 0
+                            ? "\(totals.totalReps) reps · \(WorkoutFormat.seconds(totals.totalSeconds))"
+                            : "\(totals.totalReps) reps"
                     )
                     StatTile(
                         title: "Kcal activas",
@@ -229,14 +232,15 @@ struct WorkoutDetailView: View {
 
     private func exerciseSection(_ exercise: WorkoutExercise) -> some View {
         let sets = exercise.orderedSets
+        let samples = exercise.samples
         let labels = SetNumbering.labels(for: sets.map(\.effort))
-        let stats = exercise.stats
+        let stats = ExerciseSessionStats(sets: samples)
         return Section {
             if sets.isEmpty {
                 Text("Sin series").foregroundStyle(.secondary)
             }
             ForEach(Array(sets.enumerated()), id: \.element.id) { index, set in
-                SetSummaryRow(label: labels[index], sample: set.sample)
+                SetSummaryRow(label: labels[index], sample: samples[index])
             }
         } header: {
             if let definition = exercise.definition {
@@ -260,7 +264,13 @@ struct WorkoutDetailView: View {
     }
 
     private func statsSummary(_ stats: ExerciseSessionStats) -> String {
-        var parts = ["Volumen \(WorkoutFormat.volume(stats.volumeKg))"]
+        var parts: [String] = []
+        if stats.volumeKg > 0 {
+            parts.append("Volumen \(WorkoutFormat.volume(stats.volumeKg))")
+        }
+        if stats.totalSeconds > 0 {
+            parts.append("Total \(WorkoutFormat.seconds(stats.totalSeconds))")
+        }
         if let top = stats.topSet {
             parts.append("mejor serie \(WorkoutFormat.set(top))")
         }

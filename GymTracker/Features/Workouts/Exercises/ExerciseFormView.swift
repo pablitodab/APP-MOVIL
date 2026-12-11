@@ -3,7 +3,10 @@ import SwiftData
 import GymCore
 import GymData
 
-/// Crear un ejercicio (nombre y músculos que trabaja) o editar uno existente.
+/// Crear un ejercicio (nombre, cómo se mide y músculos que trabaja) o editar uno existente.
+///
+/// El tipo es opcional: por defecto, repeticiones y peso. Solo se puede cambiar mientras el
+/// ejercicio no tenga series registradas (ver `ExerciseKind`).
 ///
 /// No se cierra sola: quien la presenta decide qué hacer al guardar (cerrar la hoja,
 /// añadir el ejercicio al entrenamiento...).
@@ -24,6 +27,9 @@ struct ExerciseFormView: View {
 
     @State private var name = ""
     @State private var selection: Set<MuscleGroup> = []
+    @State private var kind: ExerciseKind = .weightReps
+    /// En edición: el ejercicio ya tiene series y su tipo no se puede cambiar.
+    @State private var kindLocked = false
     @State private var loaded = false
     @State private var errorMessage: String? = nil
     @FocusState private var nameFocused: Bool
@@ -44,6 +50,24 @@ struct ExerciseFormView: View {
                         .foregroundStyle(.red)
                 } else if isEditing {
                     Text("El nuevo nombre se aplica a todo el historial.")
+                }
+            }
+
+            Section {
+                Picker(selection: $kind) {
+                    ForEach(ExerciseKind.allCases) { kind in
+                        Label(kind.displayName, systemImage: kind.systemImage).tag(kind)
+                    }
+                } label: {
+                    Text("Cómo se mide")
+                }
+                .pickerStyle(.menu)
+                .disabled(kindLocked)
+            } footer: {
+                if kindLocked {
+                    Text("Ya tiene series registradas, así que el tipo no se puede cambiar.")
+                } else {
+                    Text(kind.explanation)
                 }
             }
 
@@ -131,6 +155,8 @@ struct ExerciseFormView: View {
             name = definition.name
             do {
                 selection = Set(try definition.muscles(in: context))
+                kind = try definition.kind(in: context)
+                kindLocked = definition.hasLoggedSets
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -144,8 +170,10 @@ struct ExerciseFormView: View {
             let definition: ExerciseDefinition
             switch mode {
             case .create:
-                definition = try ExerciseDefinition.create(named: name, muscles: muscles, in: context)
+                definition = try ExerciseDefinition.create(named: name, muscles: muscles, kind: kind, in: context)
             case .edit(let existing):
+                // Primero el tipo: es lo único que puede negarse por los datos ya guardados.
+                try existing.setKind(kind, in: context)
                 try existing.rename(to: name, in: context)
                 try existing.setMuscles(muscles, in: context)
                 definition = existing

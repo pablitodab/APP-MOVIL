@@ -14,6 +14,7 @@ struct StatsScreen: View {
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt)
     private var finishedWorkouts: [Workout]
     @Query private var muscleRows: [ExerciseMuscles]
+    @Query private var kindRows: [ExerciseKindSetting]
 
     @Environment(\.healthService) private var healthService
     @Environment(\.openURL) private var openURL
@@ -117,9 +118,10 @@ struct StatsScreen: View {
 
     private func muscleSets(in period: StatsPeriod) -> MuscleSetStats {
         let musclesByDefinition = ExerciseMuscles.byDefinition(muscleRows)
+        let kinds = ExerciseKindSetting.byDefinition(kindRows)
         let entries = finishedWorkouts
             .filter { period.interval.contains($0.startedAt) }
-            .flatMap { $0.muscleSetEntries(musclesByDefinition: musclesByDefinition) }
+            .flatMap { $0.muscleSetEntries(musclesByDefinition: musclesByDefinition, kinds: kinds) }
         return MuscleSetStats(
             period: period,
             entries: entries,

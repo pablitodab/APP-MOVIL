@@ -8,8 +8,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Etiquetar el PR (prueba en simulador) no debe cancelar la CI normal en curso.
-  group: ci-${{ github.ref }}-${{ github.event.action == 'labeled' && 'smoke' || 'main' }}
+  # Etiquetar el PR con «simulador» no debe cancelar la CI normal en curso. Cualquier otro
+  # evento del mismo PR (un push, la etiqueta publicar-ipa) sí cancela la ejecución anterior:
+  # así no hay dos builds del mismo PR intentando publicar a la vez.
+  group: ci-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name == 'simulador' && 'smoke' || 'main' }}
   cancel-in-progress: true
 
 permissions:
@@ -86,6 +88,11 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'publicar-ipa')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Una publicación cada vez en todo el repositorio (aunque vengan de PR distintos), para
+    # que la comprobación de abajo vea la última Release real.
+    concurrency:
+      group: publicar-ipa
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -101,10 +108,32 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          set -euo pipefail
+          # Una build vieja que termina tarde no debe quedarse como «latest», porque el
+          # enlace fijo releases/latest/download/GymTracker.ipa serviría esa versión.
+          # 1. Si el PR ya tiene otro commit o ya no lleva la etiqueta, no se publica.
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.head.sha')
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "::notice::El PR #$PR ya está en $current; esta build ($HEAD_SHA) es vieja y no se publica."
+            exit 0
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx 'publicar-ipa'; then
+            echo "::notice::El PR #$PR ya no tiene la etiqueta publicar-ipa; no se publica."
+            exit 0
+          fi
+          # 2. Solo pasa a «latest» si su número de build es mayor que el de la actual.
+          latest_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name' 2>/dev/null || true)
+          latest_build="${latest_tag#ipa-}"
+          [[ "$latest_build" =~ ^[0-9]+$ ]] || latest_build=0
+          make_latest=true
+          if [ "$BUILD" -le "$latest_build" ]; then
+            make_latest=false
+            echo "::warning::Ya hay una build más nueva como latest ($latest_tag): ipa-$BUILD se publica sin ser latest."
+          fi
           gh release create "ipa-$BUILD" dist/GymTracker.ipa \
             --repo "$GITHUB_REPOSITORY" \
             --target "$HEAD_SHA" \
-            --latest \
+            --latest="$make_latest" \
             --title "GymTracker build $BUILD" \
             --notes "IPA para instalar con Sideloadly. Build $BUILD (se ve en Progreso > diagnóstico). PR #$PR, commit $HEAD_SHA."
 

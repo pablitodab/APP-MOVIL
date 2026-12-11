@@ -86,11 +86,12 @@ extension ExerciseDefinition {
         return try context.fetch(descriptor).first { $0.id != excludedID }
     }
 
-    /// Borra un ejercicio sin usar del catálogo junto con sus músculos.
+    /// Borra un ejercicio sin usar del catálogo junto con sus músculos y su tipo.
     public func deleteFromCatalog(in context: ModelContext) throws {
         if let row = try musclesRow(in: context) {
             context.delete(row)
         }
+        try deleteKindRow(in: context)
         context.delete(self)
     }
 }

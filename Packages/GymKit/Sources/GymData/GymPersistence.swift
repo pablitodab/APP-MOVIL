@@ -90,11 +90,25 @@ public enum GymSchemaV7: VersionedSchema {
     }
 }
 
+/// Versión 8: añade el tipo de cada ejercicio (`ExerciseKindSetting`: por tiempo o de peso
+/// corporal). Un modelo nuevo referenciado por id: migración ligera desde V7. Los
+/// ejercicios sin fila siguen siendo de repeticiones y peso, y las series no cambian de
+/// forma (ver `ExerciseKind`).
+///
+/// **No tocar** `ExerciseOverloadBump` sin congelar antes una copia de V7.
+public enum GymSchemaV8: VersionedSchema {
+    public static let versionIdentifier = Schema.Version(8, 0, 0)
+
+    public static var models: [any PersistentModel.Type] {
+        GymSchemaV7.models + [ExerciseKindSetting.self]
+    }
+}
+
 /// Esquema actual de la app.
-public typealias GymSchemaCurrent = GymSchemaV7
+public typealias GymSchemaCurrent = GymSchemaV8
 
 public enum GymMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [GymSchemaV1.self, GymSchemaV2.self, GymSchemaV3.self, GymSchemaV4.self, GymSchemaV5.self, GymSchemaV6.self, GymSchemaV7.self] }
+    public static var schemas: [any VersionedSchema.Type] { [GymSchemaV1.self, GymSchemaV2.self, GymSchemaV3.self, GymSchemaV4.self, GymSchemaV5.self, GymSchemaV6.self, GymSchemaV7.self, GymSchemaV8.self] }
     public static var stages: [MigrationStage] {
         [
             .lightweight(fromVersion: GymSchemaV1.self, toVersion: GymSchemaV2.self),
@@ -103,6 +117,7 @@ public enum GymMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: GymSchemaV4.self, toVersion: GymSchemaV5.self),
             .lightweight(fromVersion: GymSchemaV5.self, toVersion: GymSchemaV6.self),
             .lightweight(fromVersion: GymSchemaV6.self, toVersion: GymSchemaV7.self),
+            .lightweight(fromVersion: GymSchemaV7.self, toVersion: GymSchemaV8.self),
         ]
     }
 }

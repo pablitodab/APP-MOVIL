@@ -32,11 +32,23 @@ public enum ProgressionStep: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Etiqueta corta según el tipo de ejercicio: "+5 s" en los ejercicios por tiempo, y
+    /// `nil` si el incremento no cambia nada en ese tipo (kilos en un ejercicio por tiempo).
+    public func shortLabel(for kind: ExerciseKind) -> String? {
+        guard kind == .duration else { return shortLabel }
+        return self == .oneRep ? "+\(kind.repStep) s" : nil
+    }
+
     /// Aplica el incremento a una serie.
     ///
     /// No toca los calentamientos (no son las series que se progresan), ni el peso de las
     /// series sin peso (peso corporal: subir kg no tiene sentido), ni las repeticiones de una
     /// serie sin repeticiones (no hay nada que repetir).
+    ///
+    /// Según el tipo de ejercicio (`ExerciseKind`):
+    /// - Por tiempo, «+1 repetición» suma 5 segundos y los incrementos de kilos no cambian nada.
+    /// - En peso corporal, los kilos suben el lastre o bajan la asistencia (sin pasar de 0:
+    ///   quitar toda la asistencia no añade lastre); sin lastre ni asistencia no se toca.
     public func apply(to sample: SetSample) -> SetSample {
         guard sample.effort != .warmup else { return sample }
         var result = sample
@@ -44,13 +56,27 @@ public enum ProgressionStep: String, CaseIterable, Identifiable, Sendable {
         case .none:
             break
         case .oneRep:
-            if sample.reps > 0 { result.reps += 1 }
+            if sample.reps > 0 { result.reps += sample.kind.repStep }
         case .oneKg:
-            if sample.weightKg > 0 { result.weightKg += 1 }
+            result.weightKg = Self.addingWeight(1, to: sample)
         case .twoAndHalfKg:
-            if sample.weightKg > 0 { result.weightKg += 2.5 }
+            result.weightKg = Self.addingWeight(2.5, to: sample)
         }
         return result
+    }
+
+    /// Peso tras sumar `kg` con las reglas de cada tipo (ver `apply(to:)`).
+    static func addingWeight(_ kg: Double, to sample: SetSample) -> Double {
+        switch sample.kind {
+        case .weightReps:
+            return sample.weightKg > 0 ? sample.weightKg + kg : sample.weightKg
+        case .duration:
+            return sample.weightKg
+        case .bodyweight:
+            if sample.weightKg > 0 { return sample.weightKg + kg }
+            if sample.weightKg < 0 { return min(0, sample.weightKg + kg) }
+            return 0
+        }
     }
 
     public func apply(to samples: [SetSample]) -> [SetSample] {

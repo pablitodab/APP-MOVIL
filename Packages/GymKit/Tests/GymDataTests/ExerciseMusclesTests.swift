@@ -88,7 +88,7 @@ final class ExerciseMusclesTests: XCTestCase {
         try context.save()
 
         let map = ExerciseMuscles.byDefinition(try context.fetch(FetchDescriptor<ExerciseMuscles>()))
-        let entries = workout.muscleSetEntries(musclesByDefinition: map)
+        let entries = workout.muscleSetEntries(musclesByDefinition: map, kinds: [:])
         XCTAssertEqual(entries.map(\.exerciseName), ["Press banca", "Curl"])
         XCTAssertEqual(entries.map(\.workingSets), [2, 1])
         XCTAssertEqual(entries.map(\.muscles), [[.chest, .triceps], []])

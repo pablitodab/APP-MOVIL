@@ -4,7 +4,7 @@ import GymCore
 @testable import GymData
 
 /// Ida y vuelta de la copia de seguridad contra SwiftData real: exportar, restaurar en otro
-/// almacén y volver a exportar debe dar exactamente lo mismo, con todos los modelos de V7.
+/// almacén y volver a exportar debe dar exactamente lo mismo, con todos los modelos de V8.
 final class BackupStoreTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 1_765_000_000.25)
 
@@ -15,6 +15,9 @@ final class BackupStoreTests: XCTestCase {
         try bench.setMuscles([.chest, .triceps], in: context)
         let row = ExerciseDefinition(name: "Remo con barra", createdAt: base.addingTimeInterval(1))
         context.insert(row)
+        let plank = ExerciseDefinition(name: "Plancha", createdAt: base.addingTimeInterval(2))
+        context.insert(plank)
+        try plank.setKind(.duration, in: context)
 
         let finished = Workout(startedAt: base, title: "Empuje", notes: "Buen día", intensity: .vigorous, bodyWeightKg: 78.4)
         context.insert(finished)
@@ -32,6 +35,8 @@ final class BackupStoreTests: XCTestCase {
         let orphan = WorkoutExercise(orderIndex: 2)
         finished.exercises.append(orphan)
         orphan.addSet(weightKg: 10, reps: 12)
+        // Ejercicio por tiempo (V8): las series guardan segundos en `reps`.
+        finished.addExercise(plank).addSet(weightKg: 0, reps: 75)
 
         let inProgress = Workout(startedAt: base.addingTimeInterval(86_400))
         context.insert(inProgress)
@@ -100,24 +105,25 @@ final class BackupStoreTests: XCTestCase {
             try context.fetchCount(FetchDescriptor<ExercisePrefill>()),
             try context.fetchCount(FetchDescriptor<TrainingPlan>()),
             try context.fetchCount(FetchDescriptor<ExerciseOverloadBump>()),
+            try context.fetchCount(FetchDescriptor<ExerciseKindSetting>()),
         ]
     }
 
     func testExportCoversEveryModelOfTheSchema() throws {
         // Si se añade un modelo al esquema, hay que añadirlo a la copia (y a esta prueba).
-        XCTAssertEqual(GymSchemaCurrent.models.count, 15)
-        XCTAssertEqual(GymBackup.currentSchemaVersion, "7.0.0")
+        XCTAssertEqual(GymSchemaCurrent.models.count, 16)
+        XCTAssertEqual(GymBackup.currentSchemaVersion, "8.0.0")
 
         let (_, context) = try freshContext()
         try populate(context)
         XCTAssertFalse(try counts(context).contains(0), "Falta algún modelo en los datos de prueba")
 
         let backup = try GymBackup.make(from: context, now: base)
-        XCTAssertEqual(backup.exerciseDefinitions.count, 2)
+        XCTAssertEqual(backup.exerciseDefinitions.count, 3)
         XCTAssertEqual(backup.exerciseMuscles.count, 1)
         XCTAssertEqual(backup.workouts.count, 2)
-        XCTAssertEqual(backup.workouts.flatMap(\.exercises).count, 4)
-        XCTAssertEqual(backup.workouts.flatMap(\.exercises).flatMap(\.sets).count, 5)
+        XCTAssertEqual(backup.workouts.flatMap(\.exercises).count, 5)
+        XCTAssertEqual(backup.workouts.flatMap(\.exercises).flatMap(\.sets).count, 6)
         XCTAssertEqual(backup.templates.flatMap(\.exercises).count, 2)
         XCTAssertEqual(backup.exerciseSetTargets.count, 1)
         XCTAssertEqual(backup.cardioActivities.count, 1)
@@ -127,6 +133,8 @@ final class BackupStoreTests: XCTestCase {
         XCTAssertEqual(backup.exercisePrefills.count, 1)
         XCTAssertEqual(backup.trainingPlans.count, 1)
         XCTAssertEqual(backup.overloadBumps.count, 1)
+        let plankID = try XCTUnwrap(backup.exerciseDefinitions.first { $0.name == "Plancha" }?.id)
+        XCTAssertEqual(backup.exerciseKinds, [GymBackup.ExerciseKindRecord(definitionID: plankID, kindRaw: "duration")])
         XCTAssertEqual(backup.summary.finishedWorkouts, 1)
         XCTAssertEqual(backup.summary.inProgressWorkouts, 1)
     }
@@ -148,7 +156,8 @@ final class BackupStoreTests: XCTestCase {
         // La lógica de la app sigue funcionando con los datos restaurados.
         let check = ModelContext(targetContainer)
         let workouts = try check.fetch(FetchDescriptor<Workout>(sortBy: [SortDescriptor(\.startedAt)]))
-        XCTAssertEqual(workouts[0].orderedExercises.map(\.name), ["Press banca", "Remo con barra", "Ejercicio sin nombre"])
+        XCTAssertEqual(workouts[0].orderedExercises.map(\.name), ["Press banca", "Remo con barra", "Ejercicio sin nombre", "Plancha"])
+        XCTAssertEqual(workouts[0].orderedExercises[3].samples, [SetSample(weightKg: 0, reps: 75, kind: .duration)])
         XCTAssertEqual(workouts[0].orderedExercises[0].orderedSets.map(\.effort), [.warmup, .normal, .normal])
         XCTAssertEqual(workouts[0].orderedExercises[0].orderedSets[2].weightKg, 0.1 + 0.2)
         XCTAssertEqual(workouts[0].intensity, .vigorous)
