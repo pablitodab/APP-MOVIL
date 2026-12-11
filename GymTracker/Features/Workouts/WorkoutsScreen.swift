@@ -36,10 +36,13 @@ struct WorkoutsScreen: View {
     @State private var errorMessage: String? = nil
     @State private var creatingTemplate = false
     @State private var creatingExercise = false
+    @State private var signingExpiry = SigningExpiryMonitor.installed()
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                SigningExpirySection(monitor: signingExpiry)
+
                 Section {
                     Group {
                         if let current = inProgress.first {
@@ -89,6 +92,7 @@ struct WorkoutsScreen: View {
                 }
             }
             .searchable(text: $searchText, prompt: Text(searchPrompt))
+            .refreshesSigningExpiry(signingExpiry)
             .navigationTitle("Entrenamientos")
             .navigationDestination(for: WorkoutRoute.self) { route in
                 destination(for: route)

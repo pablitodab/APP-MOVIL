@@ -30,7 +30,7 @@ No hace falta un Mac: el `.ipa` se compila en GitHub Actions.
 
 Limitaciones de una cuenta de Apple gratuita:
 
-- **La firma caduca a los 7 días.** Pasado ese plazo la app no abre hasta que la vuelvas a instalar con Sideloadly (los datos se conservan si reinstalas encima sin borrarla). Sideloadly puede refrescarla automáticamente si el PC y el iPhone están en la misma red.
+- **La firma caduca a los 7 días.** Pasado ese plazo la app no abre hasta que la vuelvas a instalar con Sideloadly (los datos se conservan si reinstalas encima sin borrarla). Sideloadly puede refrescarla automáticamente si el PC y el iPhone están en la misma red. La app avisa en *Entrenamientos* cuando quedan 2 días o menos y, si activas el aviso, manda una notificación el día antes a las 10:00.
 - Máximo 3 apps instaladas así a la vez.
 - Una cuenta de Apple Developer de pago (99 $/año) amplía la firma a 1 año.
 
