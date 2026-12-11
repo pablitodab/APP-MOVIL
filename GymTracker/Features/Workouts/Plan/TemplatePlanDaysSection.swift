@@ -85,7 +85,7 @@ private struct WeekdayChips: View {
                         .font(.headline)
                         .foregroundStyle(isOn ? Color.white : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(isOn ? Color.accentColor : Theme.cardBackground, in: Circle())
+                        .background(isOn ? Theme.accentFill : Theme.cardBackground, in: Circle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(weekday.name)

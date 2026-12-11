@@ -46,6 +46,7 @@ struct TemplateListView: View {
                 } actions: {
                     Button("Nueva plantilla") { creating = true }
                         .buttonStyle(.borderedProminent)
+                        .tint(Theme.accentFill)
                 }
             }
         }
