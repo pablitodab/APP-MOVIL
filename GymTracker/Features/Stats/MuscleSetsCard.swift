@@ -1,10 +1,11 @@
 import SwiftUI
 import GymCore
 
-/// Series efectivas por músculo del periodo elegido en Progreso.
+/// Mapa del cuerpo y series efectivas por músculo del periodo elegido en Progreso.
 ///
-/// En la vista semanal muestra el total de la semana; en el resto, la media por semana
-/// (con el total debajo). Tocar un músculo despliega los ejercicios que suman sus series.
+/// Cada músculo entrenado sale en el mapa con su color, y su barra usa el mismo color, así
+/// la lista hace de leyenda. En la vista semanal muestra el total de la semana; en el resto,
+/// la media por semana (con el total debajo). Tocar un músculo despliega sus ejercicios.
 struct MuscleSetsCard: View {
     let stats: MuscleSetStats
     let calendar: Calendar
@@ -16,6 +17,15 @@ struct MuscleSetsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             header
+
+            BodyMapView(trained: Set(stats.rows.compactMap(\.muscle)))
+
+            if let offMap = offMapNote {
+                Text(offMap)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if stats.isEmpty {
                 Text("Sin series efectivas en este periodo")
@@ -44,7 +54,7 @@ struct MuscleSetsCard: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label("Series por músculo", systemImage: "figure.strengthtraining.traditional")
+            Label("Músculos trabajados", systemImage: "figure.strengthtraining.traditional")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.accentColor)
             Text(subtitle)
@@ -59,6 +69,13 @@ struct MuscleSetsCard: View {
         if isWeekly { return "\(total) \(stats.period.isCurrent ? "esta semana" : "en la semana")" }
         let weeks = StatsFormat.number(stats.weekCount, fractionDigits: stats.weekCount < 10 ? 1 : 0, calendar: calendar)
         return "Media por semana · \(total) en \(weeks) semanas"
+    }
+
+    /// Músculos con series que no tienen zona en el mapa (cuerpo completo, cardio).
+    private var offMapNote: String? {
+        let names = stats.rows.compactMap(\.muscle).filter { !BodyMap.drawableMuscles.contains($0) }.map(\.displayName)
+        guard !names.isEmpty else { return nil }
+        return "\(names.joined(separator: " y ")) no tiene\(names.count > 1 ? "n" : "") zona en el mapa: sus series salen solo en la lista."
     }
 
     // MARK: - Filas
@@ -80,7 +97,7 @@ struct MuscleSetsCard: View {
                         .minimumScaleFactor(0.75)
                         .frame(width: 104, alignment: .leading)
 
-                    bar(fraction: fraction(of: row), isUnassigned: row.muscle == nil)
+                    bar(fraction: fraction(of: row), color: row.muscle?.mapColor)
 
                     Text(value(of: row))
                         .font(.subheadline.weight(.semibold))
@@ -106,12 +123,13 @@ struct MuscleSetsCard: View {
         }
     }
 
-    private func bar(fraction: Double, isUnassigned: Bool) -> some View {
+    /// `color == nil`: ejercicios sin músculo, en gris.
+    private func bar(fraction: Double, color: Color?) -> some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.fieldBackground)
                 Capsule()
-                    .fill(isUnassigned ? AnyShapeStyle(Color.secondary.opacity(0.5)) : AnyShapeStyle(Color.accentColor.gradient))
+                    .fill(color.map { AnyShapeStyle($0.gradient) } ?? AnyShapeStyle(Color.secondary.opacity(0.5)))
                     .frame(width: max(6, proxy.size.width * fraction))
             }
         }
@@ -135,7 +153,7 @@ struct MuscleSetsCard: View {
                     .foregroundStyle(.tertiary)
             }
             if row.muscle == nil {
-                Text("Asigna músculos a estos ejercicios desde Entrenamientos › Ejercicios.")
+                Text("Asigna músculos a estos ejercicios desde la pestaña Ejercicios.")
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }

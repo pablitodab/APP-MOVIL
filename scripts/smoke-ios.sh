@@ -81,6 +81,9 @@ for appearance in light dark; do
   shot "$appearance-3-registro" -tab workouts -openActiveWorkout
   shot "$appearance-4-progreso" -tab progress
   shot "$appearance-4b-series-musculo" -tab progress -muscleSets
+  shot "$appearance-4c-progreso-mes" -tab progress -statsRange month
+  shot "$appearance-4d-progreso-ano" -tab progress -statsRange year
+  shot "$appearance-4e-grafica-pasos" -tab progress -openMetric steps
   shot "$appearance-5-ejercicios" -tab exercises -noActiveWorkout
   shot "$appearance-6-nuevo-ejercicio" -tab exercises -noActiveWorkout -newExercise
   shot "$appearance-7-cardio" -tab cardio

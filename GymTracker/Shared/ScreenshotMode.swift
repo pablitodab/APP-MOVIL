@@ -11,7 +11,9 @@ import Foundation
 /// - `-noActiveWorkout`: sin entrenamiento en curso (muestra la tarjeta de inicio).
 /// - `-newExercise`: abre el formulario de ejercicio nuevo.
 /// - `-newCardio`: abre el formulario para registrar una sesión de cardio.
-/// - `-muscleSets`: Progreso desplazado hasta «Series por músculo».
+/// - `-muscleSets`: Progreso desplazado hasta el mapa de músculos.
+/// - `-statsRange week|month|year`: periodo inicial de Progreso.
+/// - `-openMetric <StatsMetric.rawValue>`: abre la gráfica de esa métrica en Progreso.
 /// - `-openPlan`: abre el editor del plan.
 /// - `-weeklyPlan`: plan por días de la semana en vez de ciclo.
 /// - `-settings`: abre Ajustes.
@@ -37,6 +39,15 @@ enum ScreenshotMode {
     static var opensCardioForm: Bool { isEnabled && arguments.contains("-newCardio") }
 
     static var scrollsToMuscleSets: Bool { isEnabled && arguments.contains("-muscleSets") }
+
+    static var statsRange: String? { value(after: "-statsRange") }
+
+    static var openMetric: String? { value(after: "-openMetric") }
+
+    private static func value(after flag: String) -> String? {
+        guard isEnabled, let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }
 
     static var opensSettings: Bool { isEnabled && arguments.contains("-settings") }
 

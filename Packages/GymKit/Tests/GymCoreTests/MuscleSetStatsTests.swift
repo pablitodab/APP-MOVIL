@@ -109,8 +109,8 @@ final class MuscleSetStatsTests: XCTestCase {
     }
 
     func testAverageStartsAtFirstWorkout() throws {
-        // Periodo de 6 meses, pero la app se empezó a usar el lunes 3-11: 11 días.
-        let period = try XCTUnwrap(StatsPeriod(range: .sixMonths, now: try now(), calendar: calendar))
+        // Año en curso, pero la app se empezó a usar el lunes 3-11: 11 días.
+        let period = try XCTUnwrap(StatsPeriod(range: .year, now: try now(), calendar: calendar))
         let weeks = MuscleSetStats.weekCount(period: period, trackingStart: try date(2025, 11, 3, hour: 19), now: try now(), calendar: calendar)
         XCTAssertEqual(weeks, 11.0 / 7, accuracy: 1e-9)
     }
@@ -122,9 +122,10 @@ final class MuscleSetStatsTests: XCTestCase {
     }
 
     func testPastPeriodUsesAllItsWeeks() throws {
-        let period = try XCTUnwrap(StatsPeriod(range: .sixMonths, offset: -1, now: try now(), calendar: calendar))
+        // Octubre de 2025 entero: 31 días.
+        let period = try XCTUnwrap(StatsPeriod(range: .month, offset: -1, now: try now(), calendar: calendar))
         let weeks = MuscleSetStats.weekCount(period: period, trackingStart: nil, now: try now(), calendar: calendar)
-        XCTAssertEqual(weeks, 26)
+        XCTAssertEqual(weeks, 31.0 / 7, accuracy: 1e-9)
     }
 }
 
