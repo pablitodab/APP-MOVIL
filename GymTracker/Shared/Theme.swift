@@ -300,12 +300,8 @@ struct GymList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        List {
-            // En la lista entera no llega a las filas: hay que ponerlo en su contenido.
-            // Las filas con su propio fondo (`plainListRow`) lo conservan.
-            content.listRowBackground(Theme.cardBackground)
-        }
-        .gymListBackground()
+        List { content }
+            .gymListBackground()
     }
 }
 
@@ -314,12 +310,8 @@ struct GymForm<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        Form {
-            // En la lista entera no llega a las filas: hay que ponerlo en su contenido.
-            // Las filas con su propio fondo (`plainListRow`) lo conservan.
-            content.listRowBackground(Theme.cardBackground)
-        }
-        .gymListBackground()
+        Form { content }
+            .gymListBackground()
     }
 }
 
@@ -329,6 +321,7 @@ extension View {
     fileprivate func gymListBackground() -> some View {
         scrollContentBackground(.hidden)
             .background(Theme.screenBackground)
+            .listRowBackground(Theme.cardBackground)
     }
 }
 
