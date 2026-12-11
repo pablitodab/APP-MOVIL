@@ -85,6 +85,7 @@ struct ActiveWorkoutView: View {
                         Button("Terminar") { showingFinish = true }
                             .bold()
                             .buttonStyle(.borderedProminent)
+                            .tint(Theme.accentFill)
                             .buttonBorderShape(.capsule)
                     }
                 }

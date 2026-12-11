@@ -195,7 +195,7 @@ private struct EquipmentChip: View {
             .foregroundStyle(isSelected ? Color.white : Color.primary)
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(
-                isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Theme.fieldBackground),
+                isSelected ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.fieldBackground),
                 in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))

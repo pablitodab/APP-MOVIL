@@ -301,7 +301,7 @@ private struct CycleStepRow: View {
                 .monospacedDigit()
                 .foregroundStyle(isToday ? Color.white : Color.secondary)
                 .frame(width: 28, height: 28)
-                .background(isToday ? Color.accentColor : Theme.fieldBackground, in: Circle())
+                .background(isToday ? Theme.accentFill : Theme.fieldBackground, in: Circle())
             Text(name)
                 .font(.headline.weight(isRest ? .regular : .semibold))
                 .foregroundStyle(isRest || isMissing ? Color.secondary : Color.primary)

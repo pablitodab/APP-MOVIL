@@ -125,6 +125,7 @@ struct CardioScreen: View {
                 } actions: {
                     Button("Registrar sesión") { logging = true }
                         .buttonStyle(.borderedProminent)
+                        .tint(Theme.accentFill)
                 }
             }
         } else {

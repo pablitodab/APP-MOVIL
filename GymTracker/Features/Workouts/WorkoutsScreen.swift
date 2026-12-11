@@ -180,7 +180,7 @@ private struct ActiveWorkoutBanner: View {
                     .minimumScaleFactor(0.6)
                 Label("Continuar", systemImage: "arrow.up.forward")
                     .font(.headline)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.accentFill)
                     .frame(maxWidth: .infinity, minHeight: Theme.primaryButtonHeight)
                     .background(.white, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
             }
