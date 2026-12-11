@@ -41,7 +41,7 @@ struct FinishWorkoutView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            GymForm {
                 summarySection
 
                 WorkoutRecordsSection(records: workout.personalRecords())

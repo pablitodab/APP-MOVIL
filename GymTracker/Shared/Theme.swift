@@ -47,8 +47,6 @@ enum Theme {
     /// Títulos de la barra de navegación en la misma tipografía redondeada que el resto
     /// de la app (SwiftUI no aplica `fontDesign` a los títulos de UIKit).
     static func configureAppearance() {
-        // Fondo de las listas y formularios (`List`, `Form`): en modo oscuro, el de la paleta morada.
-        UICollectionView.appearance().backgroundColor = Palette.screenBackground
 
         func rounded(_ style: UIFont.TextStyle, weight: UIFont.Weight) -> UIFont {
             let base = UIFont.preferredFont(forTextStyle: style)
@@ -291,6 +289,39 @@ struct StatGrid<Content: View>: View {
         ) {
             content
         }
+    }
+}
+
+// MARK: - Listas y formularios
+
+/// `List` con los fondos de la paleta: en modo oscuro, fondo azul noche y filas como las
+/// tarjetas; en modo claro, igual que una `List` normal. Usar en lugar de `List`.
+struct GymList<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        List { content }
+            .gymListBackground()
+    }
+}
+
+/// `Form` con los fondos de la paleta (ver `GymList`). Usar en lugar de `Form`.
+struct GymForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form { content }
+            .gymListBackground()
+    }
+}
+
+extension View {
+    /// SwiftUI pinta el fondo de `List` y `Form` con los grises del sistema e ignora
+    /// `UIAppearance`, así que hay que quitar ese fondo y poner el de la paleta.
+    fileprivate func gymListBackground() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Theme.screenBackground)
+            .listRowBackground(Theme.cardBackground)
     }
 }
 

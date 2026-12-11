@@ -79,7 +79,7 @@ struct ExerciseHistoryView: View {
 
     var body: some View {
         let entries = definition.completedEntries
-        List {
+        GymList {
             musclesSection
             if kind != .weightReps {
                 Section {

@@ -145,5 +145,5 @@ enum SigningExpiryFormat {
 
 #Preview("Caduca pronto") {
     let monitor = SigningExpiryMonitor(expiration: .now.addingTimeInterval(26 * 3600))
-    return List { SigningExpirySection(monitor: monitor) }
+    return GymList { SigningExpirySection(monitor: monitor) }
 }

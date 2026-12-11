@@ -28,7 +28,7 @@ struct WorkoutDetailView: View {
     @State private var deleteOnDisappear = false
 
     var body: some View {
-        List {
+        GymList {
             summarySection
             WorkoutRecordsSection(records: workout.personalRecords())
             healthSection
