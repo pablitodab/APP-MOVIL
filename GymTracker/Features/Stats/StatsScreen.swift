@@ -5,7 +5,7 @@ import GymCore
 import GymData
 
 /// Pestaña "Progreso": periodo semanal, mensual o anual con su calendario, métricas frente
-/// al periodo anterior, mapa de músculos e historial de entrenamientos.
+/// al periodo anterior y mapa de músculos.
 ///
 /// - Calendario, racha, entrenos y tiempo: entrenamientos terminados de la app (SwiftData).
 /// - Pasos, distancia, minutos de ejercicio y calorías: de Salud vía `HealthService`.
@@ -55,11 +55,6 @@ struct StatsScreen: View {
 
                             MuscleSetsCard(stats: muscleSets(in: period), calendar: calendar)
                                 .id(Self.muscleSetsAnchor)
-
-                            PeriodWorkoutsCard(
-                                workouts: Array(finishedWorkouts.filter { period.interval.contains($0.startedAt) }.reversed()),
-                                totalCount: finishedWorkouts.count
-                            )
                         }
                     }
                     .padding(.horizontal)
@@ -86,11 +81,8 @@ struct StatsScreen: View {
                     if let period = currentPeriod {
                         MetricDetailView(metric: metric, values: metricValues(in: period))
                     }
-                case .history:
-                    WorkoutHistoryScreen()
                 }
             }
-            .workoutRouteDestinations(path: $path)
             .navigationTitle("Progreso")
             .toolbar {
                 if healthService is ShortcutsHealthService {
@@ -190,11 +182,9 @@ struct StatsScreen: View {
     StatsScreen()
         .modelContainer(PreviewData.container)
         .environment(\.healthService, StatsPreviewData.healthService)
-        .environment(WorkoutLauncher())
 }
 
 #Preview("Sin Salud") {
     StatsScreen()
         .modelContainer(PreviewData.container)
-        .environment(WorkoutLauncher())
 }

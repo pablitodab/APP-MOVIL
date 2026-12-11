@@ -29,6 +29,10 @@ final class ShortcutsInputParserTests: XCTestCase {
         // Un decimal con 3 cifras en el formato propio del idioma no es de miles.
         XCTAssertEqual(try ShortcutsInputParser.numbers(["5,234"], locale: spain), [5.234])
         XCTAssertEqual(try ShortcutsInputParser.numbers(["2068.125"], locale: spain), [2068.125])
+        // Con 0 delante nunca son miles: muestras pequeñas de kcal o km con punto decimal.
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["0.523"], locale: spain), [0.523])
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["0,523"], locale: us), [0.523])
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["-0.125"], locale: spain), [-0.125])
     }
 
     func testRejectsTextWithoutNumbers() {

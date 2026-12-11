@@ -16,10 +16,8 @@ struct MetricDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+                comparisonCard
                 chartCard
-                if let change = values.change(of: metric) {
-                    comparisonCard(change)
-                }
             }
             .padding(.horizontal)
             .padding(.bottom, Theme.Spacing.xl)
@@ -140,33 +138,71 @@ struct MetricDetailView: View {
 
     // MARK: - Comparación
 
-    private func comparisonCard(_ change: PeriodChange) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            Text("Frente al periodo anterior")
-                .font(.subheadline.weight(.semibold))
-            HStack {
-                comparisonValue(title: "Ahora", raw: change.current)
-                Spacer()
-                comparisonValue(title: "Antes", raw: change.previous)
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Diferencia")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(values.changeText(of: metric, change))
-                        .font(.headline)
-                        .monospacedDigit()
-                }
-            }
-            if period.isCurrent {
-                Text("«Antes» suma los mismos días del periodo anterior que van de este.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+    /// Mensaje claro de si ha subido, bajado o se ha mantenido, con los dos valores.
+    private var comparisonCard: some View {
+        let change = values.change(of: metric)
+        let tint = change?.direction.tint(neutral: metric.isNeutral) ?? .secondary
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            HStack(alignment: .top, spacing: Theme.Spacing.m) {
+                Image(systemName: change.map { icon(for: $0.direction) } ?? "questionmark")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(tint)
+                    .frame(width: 40, height: 40)
+                    .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                Text(message(change))
+                    .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if let change {
+                HStack {
+                    comparisonValue(title: period.isCurrent ? "Ahora" : StatsFormat.periodTitle(period, calendar: calendar), raw: change.current)
+                    Spacer()
+                    comparisonValue(title: StatsFormat.capitalized(period.range.previousName), raw: change.previous)
+                    Spacer()
+                }
+                if period.isCurrent {
+                    Text("Se comparan los mismos días: lo que va de \(period.range.currentName) frente al mismo tramo de \(period.range.previousName).")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .gymCard()
         .accessibilityElement(children: .combine)
+    }
+
+    private func icon(for direction: PeriodChange.Direction) -> String {
+        switch direction {
+        case .up: return "arrow.up.right"
+        case .down: return "arrow.down.right"
+        case .same: return "equal"
+        }
+    }
+
+    /// "Ha aumentado un 12 % respecto a la semana anterior."
+    private func message(_ change: PeriodChange?) -> String {
+        let previous = period.range.previousName
+        guard let change else {
+            return "No hay datos de \(previous) para comparar."
+        }
+        let amount = values.changeText(of: metric, change).dropFirst() // sin el signo
+        let quantity: String
+        if metric == .workouts {
+            quantity = "en \(amount)"
+        } else if change.relative != nil {
+            quantity = "un \(amount)"
+        } else {
+            quantity = "en \(amount)"
+        }
+        switch change.direction {
+        case .up: return "Ha aumentado \(quantity) respecto a \(previous)."
+        case .down: return "Ha disminuido \(quantity) respecto a \(previous)."
+        case .same: return "Se ha mantenido igual que \(previous)."
+        }
     }
 
     private func comparisonValue(title: String, raw: Double) -> some View {

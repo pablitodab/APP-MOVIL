@@ -79,9 +79,16 @@ public enum ShortcutsInputParser {
     /// aparece una sola vez ("8.432" frente a "5,234"), si no es el decimal del idioma.
     private static func isGrouping(_ text: String, separator: Character, locale: Locale) -> Bool {
         let parts = text.split(separator: separator, omittingEmptySubsequences: false)
-        let leading = parts[0].filter(\.isNumber).count
+        let leadingDigits = parts[0].filter(\.isNumber)
         // Los miles van en grupos de 3 tras 1-3 cifras iniciales: "8.432", "12.345.678".
-        guard parts.count >= 2, (1...3).contains(leading), parts.dropFirst().allSatisfy({ $0.count == 3 }) else {
+        // Un número con miles nunca empieza por 0: "0.523" (muestra de kcal de Salud) es un
+        // decimal, no 523.
+        guard
+            parts.count >= 2,
+            (1...3).contains(leadingDigits.count),
+            leadingDigits.first != "0",
+            parts.dropFirst().allSatisfy({ $0.count == 3 })
+        else {
             return false
         }
         if parts.count > 2 { return true }

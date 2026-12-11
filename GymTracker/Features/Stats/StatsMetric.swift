@@ -1,6 +1,11 @@
 import SwiftUI
 import GymCore
 
+/// Destinos propios de la pestaña Progreso.
+enum ProgressRoute: Hashable {
+    case metric(StatsMetric)
+}
+
 /// Métricas de la pestaña Progreso.
 enum StatsMetric: String, CaseIterable, Identifiable {
     case workouts

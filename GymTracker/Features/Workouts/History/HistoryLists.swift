@@ -67,12 +67,15 @@ struct WorkoutHistorySections: View {
         }
     }
 
+    /// Por nombre del entreno o de sus ejercicios, o por fecha ("11 dic", "11/12", "diciembre").
     private var filtered: [Workout] {
-        let key = ExerciseName.normalizedKey(searchText)
-        guard !key.isEmpty else { return workouts }
+        let search = WorkoutSearch(query: searchText, calendar: GymCalendar.make())
+        guard !search.isEmpty else { return workouts }
         return workouts.filter { workout in
-            ExerciseName.normalizedKey(workout.title).contains(key)
-                || workout.exercises.contains { $0.definition?.normalizedName.contains(key) ?? false }
+            search.matches(
+                names: [workout.displayTitle] + workout.exercises.compactMap { $0.definition?.name },
+                date: workout.startedAt
+            )
         }
     }
 

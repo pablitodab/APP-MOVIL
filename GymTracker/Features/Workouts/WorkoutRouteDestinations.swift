@@ -11,6 +11,8 @@ enum WorkoutRoute: Hashable {
     case templates
     case template(WorkoutTemplate)
     case plan
+    /// Historial completo de entrenamientos.
+    case history
 }
 
 extension View {
@@ -60,6 +62,8 @@ private struct WorkoutRouteDestination: View {
             )
         case .plan:
             PlanEditorView()
+        case .history:
+            WorkoutHistoryScreen()
         }
     }
 

@@ -70,12 +70,21 @@ extension StatsRange {
         }
     }
 
-    /// Texto junto a la diferencia de cada métrica.
-    var previousLabel: String {
+    /// Versión corta para las tarjetas de dos columnas.
+    var shortPreviousLabel: String {
         switch self {
-        case .week: return "vs. semana anterior"
-        case .month: return "vs. mes anterior"
-        case .year: return "vs. año anterior"
+        case .week: return "vs. sem. ant."
+        case .month: return "vs. mes ant."
+        case .year: return "vs. año ant."
+        }
+    }
+
+    /// "la semana anterior", para frases completas.
+    var previousName: String {
+        switch self {
+        case .week: return "la semana anterior"
+        case .month: return "el mes anterior"
+        case .year: return "el año anterior"
         }
     }
 
