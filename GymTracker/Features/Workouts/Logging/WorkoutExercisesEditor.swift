@@ -30,6 +30,8 @@ struct WorkoutExercisesEditor: View {
     @State private var openChoice: OpenChoice = .automatic
     @Query private var setTargets: [ExerciseSetTarget]
     @Query private var prefillRecords: [ExercisePrefill]
+    /// Subida sorpresa de un ejercicio (sobrecarga progresiva del plan). No se muestra.
+    @Query private var overloadRecords: [ExerciseOverloadBump]
     /// Incremento de sobrecarga progresiva sobre los valores de la sesión anterior.
     @AppStorage("workout.progressionStep") private var progressionRaw = ProgressionStep.none.rawValue
 
@@ -50,6 +52,7 @@ struct WorkoutExercisesEditor: View {
         let workoutID = workout.id
         _setTargets = Query(filter: #Predicate<ExerciseSetTarget> { $0.workoutID == workoutID })
         _prefillRecords = Query(filter: #Predicate<ExercisePrefill> { $0.workoutID == workoutID })
+        _overloadRecords = Query(filter: #Predicate<ExerciseOverloadBump> { $0.workoutID == workoutID })
         _drafts = State(initialValue: PendingSetDrafts(keeping: Set(workout.exercises.map(\.id))))
     }
 
@@ -73,6 +76,7 @@ struct WorkoutExercisesEditor: View {
                 }
 
                 let targets = plannedTargets
+                let overloads = liveOverloads
                 let exercises = workout.orderedExercises
                 let openID = openExerciseID(in: exercises, targets: targets)
                 ForEach(exercises) { exercise in
@@ -84,6 +88,7 @@ struct WorkoutExercisesEditor: View {
                         targetSets: targets[exercise.id],
                         prefill: prefills[exercise.id],
                         progression: progression,
+                        overload: overloads[exercise.id],
                         isOpen: !isLive || openID == exercise.id,
                         onToggle: { toggle(exercise.id, openID: openID) },
                         onFinishedExercise: { withAnimation(.snappy) { openChoice = .automatic } },
@@ -190,6 +195,16 @@ struct WorkoutExercisesEditor: View {
         return Dictionary(prefillRecords.map { ($0.workoutExerciseID, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// Subidas sorpresa por ejercicio; solo con el entreno en curso.
+    private var liveOverloads: [UUID: OverloadBump] {
+        guard workout.isInProgress else { return [:] }
+        var result: [UUID: OverloadBump] = [:]
+        for record in overloadRecords {
+            if let bump = record.bump { result[record.workoutExerciseID] = bump }
+        }
+        return result
+    }
+
     private var progression: ProgressionStep {
         ProgressionStep(rawValue: progressionRaw) ?? .none
     }
@@ -227,6 +242,8 @@ private struct ExerciseEditorSection: View {
     /// Lo que se hizo en esta posición la sesión anterior de la rutina, si lo hay.
     let prefill: ExercisePrefill?
     let progression: ProgressionStep
+    /// Subida sorpresa del plan para este ejercicio. Sustituye a `progression` (no se suman).
+    let overload: OverloadBump?
     let isOpen: Bool
     let onToggle: () -> Void
     /// Se acaba de marcar la última serie pendiente.
@@ -302,9 +319,11 @@ private struct ExerciseEditorSection: View {
         }
     }
 
-    /// Valores sugeridos de la sesión anterior con el incremento elegido.
+    /// Valores sugeridos de la sesión anterior con el incremento elegido o, si este es el
+    /// ejercicio de la sobrecarga sorpresa, con su subida en lugar del incremento.
     private var suggestedPrevious: [SetSample] {
         guard let prefill else { return [] }
+        if let overload { return overload.apply(to: prefill.samples) }
         return progression.apply(to: prefill.samples)
     }
 
@@ -388,7 +407,8 @@ private struct ExerciseEditorSection: View {
     private var previousSummary: String? {
         if isLive, let prefill {
             let base = "Sesión anterior de la rutina (\(WorkoutFormat.day(prefill.sourceDate))): \(WorkoutFormat.sets(prefill.samples))"
-            guard let step = progression.shortLabel else { return base }
+            // La subida sorpresa no se anuncia; tampoco se atribuye al incremento elegido.
+            guard overload == nil, let step = progression.shortLabel else { return base }
             return base + ". Sugerido con \(step)."
         }
         guard let previous = exercise.definition?.previousEntry(before: workout),

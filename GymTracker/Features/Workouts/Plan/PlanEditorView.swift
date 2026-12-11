@@ -62,6 +62,17 @@ struct PlanEditorView: View {
                 cycleSections(config.cycle)
             }
 
+            if config.mode != .none && !isReordering {
+                Section {
+                    Toggle(
+                        "Sobrecarga progresiva sorpresa",
+                        isOn: Binding(get: { config.surpriseOverload }, set: { on in update { $0.surpriseOverload = on } })
+                    )
+                } footer: {
+                    Text("Al empezar un entrenamiento desde una plantilla, un ejercicio al azar sube sin avisar: +1 repetición en una serie o, si ya hiciste 10 repeticiones con ese peso las dos últimas sesiones, +2,5 kg. Si no lo consigues, la próxima vez parte de lo que hiciste.")
+                }
+            }
+
             if config.isActive && !isReordering {
                 previewSection(config)
             }
