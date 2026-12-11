@@ -210,7 +210,7 @@ struct CardioSessionFormSheet: View {
                                 .frame(maxWidth: .infinity, minHeight: 40)
                                 .foregroundStyle(rpe == value ? Color.white : Color.primary)
                                 .background(
-                                    rpe == value ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Theme.fieldBackground),
+                                    rpe == value ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.fieldBackground),
                                     in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 )
                         }

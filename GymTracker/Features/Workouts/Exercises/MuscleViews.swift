@@ -23,7 +23,7 @@ struct MuscleChip: View {
             .padding(.horizontal, Theme.Spacing.m)
             .frame(maxWidth: .infinity, minHeight: 40)
             .background(
-                isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Theme.fieldBackground),
+                isSelected ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.fieldBackground),
                 in: Capsule()
             )
             .contentShape(Capsule())
