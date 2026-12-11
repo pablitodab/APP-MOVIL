@@ -76,7 +76,7 @@ struct WorkoutHistoryScreen: View {
     @State private var pendingDeletion: Workout?
 
     var body: some View {
-        List {
+        GymList {
             WorkoutHistorySections(searchText: searchText) { pendingDeletion = $0 }
         }
         .searchable(text: $searchText, prompt: Text("Buscar por nombre o ejercicio"))

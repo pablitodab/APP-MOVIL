@@ -12,7 +12,7 @@ struct VO2MaxHistoryView: View {
     @State private var adding = false
 
     var body: some View {
-        List {
+        GymList {
             Section {
                 Button {
                     adding = true
@@ -107,7 +107,7 @@ private struct VO2MaxFormSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            GymForm {
                 Section {
                     LabeledContent("VO2max") {
                         HStack(spacing: 4) {

@@ -18,7 +18,7 @@ struct CardioSessionDetailView: View {
 
     var body: some View {
         let sample = session.sample
-        List {
+        GymList {
             Section {
                 HStack(spacing: Theme.Spacing.m) {
                     IconBadge(systemImage: session.equipment.systemImage, size: 44)
@@ -151,7 +151,7 @@ struct CardioComparisonView: View {
     var body: some View {
         let current = sessions.first { $0.id == currentID }
         let baseline = sessions.first { $0.id == resolvedBaselineID(current: current) }
-        List {
+        GymList {
             Section {
                 sessionPicker("A", selection: Binding(get: { resolvedBaselineID(current: current) }, set: { baselineID = $0 }))
                 sessionPicker("B", selection: $currentID)

@@ -61,7 +61,7 @@ struct WorkoutExercisesEditor: View {
     private var isLive: Bool { workout.isInProgress }
 
     var body: some View {
-        List {
+        GymList {
             if isReordering {
                 reorderSection
             } else {

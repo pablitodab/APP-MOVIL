@@ -34,7 +34,7 @@ struct CardioActivityDetailView: View {
 
     var body: some View {
         let sessions = activity.orderedSessions
-        List {
+        GymList {
             headerSection
             if sessions.isEmpty {
                 ContentUnavailableView {
