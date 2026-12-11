@@ -5,7 +5,7 @@ import GymCore
 import GymData
 
 /// Copia de seguridad: exportar todos los datos a un archivo (Archivos, OneDrive...) y
-/// restaurarlos desde uno. Se abre desde Progreso.
+/// restaurarlos desde uno. Se abre desde Ajustes.
 struct BackupView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -21,70 +21,63 @@ struct BackupView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        NavigationStack {
-            Form {
-                exportSection
-                shortcutSection
-                restoreSection
+        Form {
+            exportSection
+            shortcutSection
+            restoreSection
+        }
+        .navigationTitle("Copia de seguridad")
+        .navigationBarTitleDisplayMode(.inline)
+        .disabled(isWorking)
+        .overlay {
+            if isWorking { ProgressView().controlSize(.large) }
+        }
+        .fileExporter(
+            isPresented: $showsExporter,
+            document: exportDocument,
+            contentType: .json,
+            defaultFilename: exportDocument?.filename
+        ) { result in
+            exportDocument = nil
+            if case .failure(let error) = result {
+                errorMessage = "No se pudo guardar la copia: \(error.localizedDescription)"
             }
-            .navigationTitle("Copia de seguridad")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Cerrar") { dismiss() }
-                }
+        }
+        .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url): Task { await read(url) }
+            case .failure(let error): errorMessage = error.localizedDescription
             }
-            .disabled(isWorking)
-            .overlay {
-                if isWorking { ProgressView().controlSize(.large) }
+        }
+        .confirmationDialog(
+            "¿Sustituir todos los datos?",
+            isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingRestore
+        ) { backup in
+            Button("Sustituir por la copia", role: .destructive) {
+                Task { await restore(backup) }
             }
-            .fileExporter(
-                isPresented: $showsExporter,
-                document: exportDocument,
-                contentType: .json,
-                defaultFilename: exportDocument?.filename
-            ) { result in
-                exportDocument = nil
-                if case .failure(let error) = result {
-                    errorMessage = "No se pudo guardar la copia: \(error.localizedDescription)"
-                }
+        } message: { backup in
+            Text(restoreMessage(for: backup))
+        }
+        .alert(
+            "Copia restaurada",
+            isPresented: Binding(get: { restoredSummary != nil }, set: { if !$0, restoredSummary != nil { finishRestore() } })
+        ) {
+            Button("OK") {}
+        } message: {
+            if let restoredSummary {
+                Text(restoredText(restoredSummary))
             }
-            .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.json]) { result in
-                switch result {
-                case .success(let url): Task { await read(url) }
-                case .failure(let error): errorMessage = error.localizedDescription
-                }
-            }
-            .confirmationDialog(
-                "¿Sustituir todos los datos?",
-                isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
-                titleVisibility: .visible,
-                presenting: pendingRestore
-            ) { backup in
-                Button("Sustituir por la copia", role: .destructive) {
-                    Task { await restore(backup) }
-                }
-            } message: { backup in
-                Text(restoreMessage(for: backup))
-            }
-            .alert(
-                "Copia restaurada",
-                isPresented: Binding(get: { restoredSummary != nil }, set: { if !$0, restoredSummary != nil { finishRestore() } })
-            ) {
-                Button("OK") {}
-            } message: {
-                if let restoredSummary {
-                    Text(restoredText(restoredSummary))
-                }
-            }
-            .alert(
-                "Copia de seguridad",
-                isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(errorMessage ?? "")
-            }
+        }
+        .alert(
+            "Copia de seguridad",
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
         }
     }
 
@@ -176,7 +169,7 @@ struct BackupView: View {
         }
     }
 
-    /// Cierra la hoja y reconstruye la interfaz con los datos nuevos.
+    /// Vuelve atrás y reconstruye la interfaz con los datos nuevos (eso cierra Ajustes).
     private func finishRestore() {
         restoredSummary = nil
         dismiss()

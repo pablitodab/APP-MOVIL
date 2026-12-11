@@ -83,6 +83,7 @@ struct CardioScreen: View {
                     }
                 }
             }
+            .settingsButton()
             .navigationDestination(for: CardioRoute.self) { route in
                 destination(for: route)
             }

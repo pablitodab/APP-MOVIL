@@ -6,15 +6,15 @@ import Foundation
 /// sin tocar la base de datos real.
 ///
 /// - `-screenshots`: usa `PreviewData` en memoria.
-/// - `-tab progress|workouts|cardio`: pestaña inicial.
+/// - `-tab progress|workouts|exercises|cardio`: pestaña inicial.
 /// - `-openActiveWorkout`: abre el entrenamiento en curso.
 /// - `-noActiveWorkout`: sin entrenamiento en curso (muestra la tarjeta de inicio).
-/// - `-exercises`: Entrenamientos con la lista de Ejercicios en vez del historial.
 /// - `-newExercise`: abre el formulario de ejercicio nuevo.
 /// - `-newCardio`: abre el formulario para registrar una sesión de cardio.
 /// - `-muscleSets`: Progreso desplazado hasta «Series por músculo».
 /// - `-openPlan`: abre el editor del plan.
 /// - `-weeklyPlan`: plan por días de la semana en vez de ciclo.
+/// - `-settings`: abre Ajustes.
 /// - `-signingExpiresInHours N`: simula que la firma caduca dentro de N horas (aviso de Inicio).
 ///
 /// Salud usa también datos de ejemplo en memoria, así no aparece la petición de permisos.
@@ -32,13 +32,13 @@ enum ScreenshotMode {
 
     static var opensActiveWorkout: Bool { isEnabled && arguments.contains("-openActiveWorkout") }
 
-    static var showsExercises: Bool { isEnabled && arguments.contains("-exercises") }
-
     static var opensNewExercise: Bool { isEnabled && arguments.contains("-newExercise") }
 
     static var opensCardioForm: Bool { isEnabled && arguments.contains("-newCardio") }
 
     static var scrollsToMuscleSets: Bool { isEnabled && arguments.contains("-muscleSets") }
+
+    static var opensSettings: Bool { isEnabled && arguments.contains("-settings") }
 
     static var opensPlan: Bool { isEnabled && arguments.contains("-openPlan") }
 
