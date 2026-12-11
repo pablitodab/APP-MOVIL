@@ -133,7 +133,8 @@ final class BackupStoreTests: XCTestCase {
         XCTAssertEqual(backup.exercisePrefills.count, 1)
         XCTAssertEqual(backup.trainingPlans.count, 1)
         XCTAssertEqual(backup.overloadBumps.count, 1)
-        XCTAssertEqual(backup.exerciseKinds, [GymBackup.ExerciseKindRecord(definitionID: plank.id, kindRaw: "duration")])
+        let plankID = try XCTUnwrap(backup.exerciseDefinitions.first { $0.name == "Plancha" }?.id)
+        XCTAssertEqual(backup.exerciseKinds, [GymBackup.ExerciseKindRecord(definitionID: plankID, kindRaw: "duration")])
         XCTAssertEqual(backup.summary.finishedWorkouts, 1)
         XCTAssertEqual(backup.summary.inProgressWorkouts, 1)
     }
