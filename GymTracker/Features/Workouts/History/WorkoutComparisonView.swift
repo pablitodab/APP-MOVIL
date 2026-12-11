@@ -132,13 +132,26 @@ private struct ExerciseComparisonRow: View {
             Text(row.name).font(.headline)
             switch (row.baseline, row.current) {
             case let (a?, b?):
-                line("Mejor serie", a.topSet.map(WorkoutFormat.set), b.topSet.map(WorkoutFormat.set),
-                     metric: row.topSetWeight, kind: .weight)
-                line("1RM estimado", a.estimatedOneRepMaxKg.map { WorkoutFormat.weight($0.rounded()) },
-                     b.estimatedOneRepMaxKg.map { WorkoutFormat.weight($0.rounded()) },
-                     metric: row.estimatedOneRepMax, kind: .weight)
-                line("Volumen", WorkoutFormat.volume(a.volumeKg), WorkoutFormat.volume(b.volumeKg),
-                     metric: row.volume, kind: .volume)
+                switch row.kind {
+                case .weightReps:
+                    line("Mejor serie", a.topSet.map(WorkoutFormat.set), b.topSet.map(WorkoutFormat.set),
+                         metric: row.topSetWeight, kind: .weight)
+                    line("1RM estimado", a.estimatedOneRepMaxKg.map { WorkoutFormat.weight($0.rounded()) },
+                         b.estimatedOneRepMaxKg.map { WorkoutFormat.weight($0.rounded()) },
+                         metric: row.estimatedOneRepMax, kind: .weight)
+                    line("Volumen", WorkoutFormat.volume(a.volumeKg), WorkoutFormat.volume(b.volumeKg),
+                         metric: row.volume, kind: .volume)
+                case .duration:
+                    line("Serie más larga", a.topSet.map(WorkoutFormat.set), b.topSet.map(WorkoutFormat.set),
+                         metric: row.longestSetSeconds, kind: .preciseDuration)
+                    line("Tiempo total", WorkoutFormat.seconds(a.totalSeconds), WorkoutFormat.seconds(b.totalSeconds),
+                         metric: row.totalSeconds, kind: .preciseDuration)
+                case .bodyweight:
+                    line("Mejor serie", a.topSet.map(WorkoutFormat.set), b.topSet.map(WorkoutFormat.set),
+                         metric: row.topSetWeight, kind: .weight)
+                    line("Repeticiones", "\(a.totalReps)", "\(b.totalReps)",
+                         metric: row.totalReps, kind: .count)
+                }
             case (_?, nil):
                 Text("Solo en A").font(.caption).foregroundStyle(.secondary)
             case (nil, _?):

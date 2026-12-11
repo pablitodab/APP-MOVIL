@@ -61,15 +61,38 @@ struct SetSummaryRow: View {
     let label: String
     let sample: SetSample
 
+    /// Kilos (o tiempo) en negrita: "80 kg", "Peso corporal", "+10 kg", "Asist. 20 kg", "1:30 min".
+    private var primaryText: String {
+        switch sample.kind {
+        case .duration:
+            return WorkoutFormat.seconds(sample.reps)
+        case .bodyweight where sample.weightKg > 0:
+            return WorkoutFormat.load(sample.weightKg)
+        case .bodyweight where sample.weightKg < 0:
+            return "Asist. \(WorkoutFormat.weight(-sample.weightKg))"
+        case .weightReps where sample.weightKg > 0:
+            return WorkoutFormat.weight(sample.weightKg)
+        case .weightReps, .bodyweight:
+            return "Peso corporal"
+        }
+    }
+
+    /// Repeticiones; nada en los ejercicios por tiempo.
+    private var secondaryText: String? {
+        sample.kind == .duration ? nil : "× \(sample.reps)"
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             SetBadge(label: label, effort: sample.effort)
-            Text(sample.weightKg > 0 ? WorkoutFormat.weight(sample.weightKg) : "Peso corporal")
+            Text(primaryText)
                 .font(.body.weight(.semibold))
                 .monospacedDigit()
-            Text("× \(sample.reps)")
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+            if let secondaryText {
+                Text(secondaryText)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
             Spacer()
             if sample.effort != .normal {
                 Text(sample.effort.displayName)

@@ -8,6 +8,9 @@ struct NumberField: View {
     @Binding private var value: Double
     private let allowsDecimals: Bool
     private let range: ClosedRange<Double>
+    /// Teclado con signo menos (el decimal del iPhone no lo tiene), p. ej. para la
+    /// asistencia de un ejercicio de peso corporal.
+    private let allowsNegative: Bool
 
     @State private var text = ""
     @FocusState private var isFocused: Bool
@@ -17,11 +20,12 @@ struct NumberField: View {
         self._value = value
         self.allowsDecimals = allowsDecimals
         self.range = range
+        self.allowsNegative = range.lowerBound < 0
     }
 
     var body: some View {
         TextField(placeholder, text: $text)
-            .keyboardType(allowsDecimals ? .decimalPad : .numberPad)
+            .keyboardType(allowsNegative ? .numbersAndPunctuation : (allowsDecimals ? .decimalPad : .numberPad))
             .multilineTextAlignment(.center)
             .monospacedDigit()
             .focused($isFocused)
@@ -43,8 +47,10 @@ struct NumberField: View {
     }
 
     private func parse(_ raw: String) -> Double? {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        if trimmed.isEmpty { return 0 }
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: ",", with: ".")
+            .replacingOccurrences(of: "−", with: "-")
+        if trimmed.isEmpty || trimmed == "-" { return 0 }
         let parsed: Double?
         if allowsDecimals {
             parsed = Double(trimmed)

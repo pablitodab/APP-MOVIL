@@ -71,6 +71,16 @@ private enum InstalledV6Plan: SchemaMigrationPlan {
     }
 }
 
+/// Plan de la versión con la sobrecarga sorpresa (V1–V7), la instalada antes de los tipos de ejercicio.
+private enum InstalledV7Plan: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] {
+        InstalledV6Plan.schemas + [GymSchemaV7.self]
+    }
+    static var stages: [MigrationStage] {
+        InstalledV6Plan.stages + [.lightweight(fromVersion: GymSchemaV6.self, toVersion: GymSchemaV7.self)]
+    }
+}
+
 /// Comprueba que una base de datos creada por la versión anterior (V1) se abre con el
 /// esquema actual sin perder nada. Usa un archivo real, no memoria, porque la migración
 /// solo ocurre con un almacén en disco.
@@ -359,5 +369,54 @@ final class MigrationTests: XCTestCase {
         let bump = try XCTUnwrap(try context.fetch(FetchDescriptor<ExerciseOverloadBump>()).first)
         XCTAssertEqual(bump.workoutExerciseID, next.orderedExercises.first?.id)
         XCTAssertEqual(bump.bump, .addRep(setIndex: 0))
+    }
+
+    func testStoreFromV7OpensWithCurrentSchemaKeepsExercisesAsWeightRepsAndAddsKinds() throws {
+        let url = directory.appendingPathComponent("GymTracker.store")
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let workoutID: UUID
+
+        do {
+            let schema = Schema(versionedSchema: GymSchemaV7.self)
+            let configuration = ModelConfiguration("GymTracker", schema: schema, url: url, cloudKitDatabase: .none)
+            let container = try ModelContainer(for: schema, migrationPlan: InstalledV7Plan.self, configurations: [configuration])
+            let context = ModelContext(container)
+            let squat = try ExerciseDefinition.create(named: "Sentadilla", muscles: [.quadriceps], in: context)
+            let done = Workout(startedAt: start, title: "Pierna")
+            context.insert(done)
+            done.addExercise(squat).addSet(weightKg: 100, reps: 5)
+            try done.finish(at: start.addingTimeInterval(3600))
+            // Entreno en curso con valores sugeridos guardados antes de existir `kind` en su JSON.
+            let live = Workout(startedAt: start.addingTimeInterval(86_400), title: "Pierna")
+            context.insert(live)
+            let entry = live.addExercise(squat)
+            let prefill = ExercisePrefill(
+                workoutExerciseID: entry.id,
+                workoutID: live.id,
+                sourceWorkoutID: done.id,
+                sourceDate: start,
+                samples: []
+            )
+            prefill.samplesData = Data(#"[{"weightKg":100,"reps":5,"effort":"normal","side":"bilateral"}]"#.utf8)
+            context.insert(prefill)
+            try context.save()
+            workoutID = done.id
+        }
+
+        let container = try GymPersistence.makeContainer(storeURL: url)
+        let context = ModelContext(container)
+        let done = try XCTUnwrap(try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.id == workoutID })).first)
+        let squat = try XCTUnwrap(done.orderedExercises.first?.definition)
+        XCTAssertEqual(squat.kind, .weightReps, "Los ejercicios que ya existían siguen siendo de repeticiones y peso")
+        XCTAssertEqual(done.orderedExercises.first?.samples, [SetSample(weightKg: 100, reps: 5)])
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ExerciseKindSetting>()), 0)
+        let prefill = try XCTUnwrap(try context.fetch(FetchDescriptor<ExercisePrefill>()).first)
+        XCTAssertEqual(prefill.samples, [SetSample(weightKg: 100, reps: 5)])
+
+        // V8: un ejercicio nuevo por tiempo se guarda con su tipo.
+        let plank = try ExerciseDefinition.create(named: "Plancha", muscles: [.abs], kind: .duration, in: context)
+        try context.save()
+        XCTAssertEqual(try ExerciseKindSetting.all(in: context), [plank.id: .duration])
+        XCTAssertThrowsError(try squat.setKind(.duration, in: context), "Ya tiene series registradas")
     }
 }

@@ -12,6 +12,7 @@ struct ExercisePickerView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \ExerciseDefinition.name) private var definitions: [ExerciseDefinition]
     @Query private var muscleRows: [ExerciseMuscles]
+    @Query private var kindRows: [ExerciseKindSetting]
 
     @State private var searchText = ""
     /// Nombre con el que se abre el formulario de ejercicio nuevo.
@@ -37,13 +38,18 @@ struct ExercisePickerView: View {
 
                 let items = filtered
                 let musclesByID = ExerciseMuscles.byDefinition(muscleRows)
+                let kindsByID = ExerciseKindSetting.byDefinition(kindRows)
                 if !items.isEmpty {
                     Section(listTitle) {
                         ForEach(items) { definition in
                             Button {
                                 select(definition)
                             } label: {
-                                ExercisePickerRow(definition: definition, muscles: musclesByID[definition.id] ?? [])
+                                ExercisePickerRow(
+                                    definition: definition,
+                                    muscles: musclesByID[definition.id] ?? [],
+                                    kind: kindsByID[definition.id] ?? .weightReps
+                                )
                             }
                             .foregroundStyle(.primary)
                             .deleteDisabled(!definition.isUnused)
@@ -143,14 +149,20 @@ struct ExercisePickerView: View {
 private struct ExercisePickerRow: View {
     let definition: ExerciseDefinition
     let muscles: [MuscleGroup]
+    let kind: ExerciseKind
 
     var body: some View {
         let lastEntry = definition.completedEntries.first
         VStack(alignment: .leading, spacing: 2) {
-            Text(definition.name)
+            HStack(spacing: Theme.Spacing.xs) {
+                Text(definition.name)
+                if kind != .weightReps {
+                    ExerciseKindTag(kind: kind)
+                }
+            }
             MuscleSummaryText(muscles: muscles)
             if let lastEntry, let date = lastEntry.performedAt {
-                Text("\(WorkoutFormat.day(date)) · \(WorkoutFormat.sets(lastEntry.samples, limit: 3))")
+                Text("\(WorkoutFormat.day(date)) · \(WorkoutFormat.sets(lastEntry.samples(kind: kind), limit: 3))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
