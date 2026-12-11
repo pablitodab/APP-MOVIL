@@ -3,6 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    # Una etiqueta ipa-* compila ese commit y publica el IPA como Release del repo:
+    # descarga directa, sin iniciar sesión en GitHub y sin caducar a los 30 días.
+    tags: ['ipa-*']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
@@ -72,6 +75,33 @@ jobs:
           path: build/*.log
           if-no-files-found: ignore
           retention-days: 7
+
+  release:
+    name: Publicar IPA en Releases
+    needs: ios
+    if: startsWith(github.ref, 'refs/tags/ipa-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GymTracker-ipa-${{ github.run_number }}
+          path: dist
+
+      - name: Crear la Release con el IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          gh release create "$TAG" dist/GymTracker.ipa \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --latest \
+            --title "GymTracker build $BUILD ($TAG)" \
+            --notes "IPA para instalar con Sideloadly. Build $BUILD (se ve en Progreso > diagnóstico). Commit $GITHUB_SHA."
 
   smoke:
     name: Prueba en simulador (bajo demanda)
