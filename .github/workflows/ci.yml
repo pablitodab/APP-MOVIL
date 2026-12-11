@@ -162,47 +162,23 @@ jobs:
       - name: Abrir la app en el simulador
         run: scripts/smoke-ios.sh
 
-      - name: TEMPORAL miniatura dark-7-cardio
+      - name: TEMPORAL miniaturas oscuro (anotaciones)
         if: always()
         run: |
-          sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/dark-7-cardio.png --out /tmp/t.jpg >/dev/null
-          base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c; do i=$((i+1)); echo "::notice title=dark-7-cardio-$i::$c"; done < /tmp/t.b64
+          cd build/smoke
+          for f in $(ls dark-*.png | head -10); do
+            sips -Z 640 -s format jpeg -s formatOptions 55 "$f" --out "/tmp/${f%.png}.jpg" >/dev/null
+            echo "::notice title=${f%.png}::$(base64 -i "/tmp/${f%.png}.jpg" | tr -d '\n')"
+          done
 
-      - name: TEMPORAL miniatura dark-13-ajustes
+      - name: TEMPORAL miniaturas resto (anotaciones)
         if: always()
         run: |
-          sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/dark-13-ajustes.png --out /tmp/t.jpg >/dev/null
-          base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c; do i=$((i+1)); echo "::notice title=dark-13-ajustes-$i::$c"; done < /tmp/t.b64
-
-      - name: TEMPORAL miniatura dark-1-inicio
-        if: always()
-        run: |
-          sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/dark-1-inicio.png --out /tmp/t.jpg >/dev/null
-          base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c; do i=$((i+1)); echo "::notice title=dark-1-inicio-$i::$c"; done < /tmp/t.b64
-
-      - name: TEMPORAL miniatura dark-8-registrar-cardio
-        if: always()
-        run: |
-          sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/dark-8-registrar-cardio.png --out /tmp/t.jpg >/dev/null
-          base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c; do i=$((i+1)); echo "::notice title=dark-8-registrar-cardio-$i::$c"; done < /tmp/t.b64
-
-      - name: TEMPORAL miniatura light-7-cardio
-        if: always()
-        run: |
-          sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/light-7-cardio.png --out /tmp/t.jpg >/dev/null
-          base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c; do i=$((i+1)); echo "::notice title=light-7-cardio-$i::$c"; done < /tmp/t.b64
-
-      - name: TEMPORAL miniatura light-13-ajustes
-        if: always()
-        run: |
-          sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/light-13-ajustes.png --out /tmp/t.jpg >/dev/null
-          base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c; do i=$((i+1)); echo "::notice title=light-13-ajustes-$i::$c"; done < /tmp/t.b64
+          cd build/smoke
+          for f in $( (ls dark-*.png | tail -n +11; ls light-1*.png light-7*.png light-5*.png) | head -10); do
+            sips -Z 640 -s format jpeg -s formatOptions 55 "$f" --out "/tmp/${f%.png}.jpg" >/dev/null
+            echo "::notice title=${f%.png}::$(base64 -i "/tmp/${f%.png}.jpg" | tr -d '\n')"
+          done
 
       - name: Subir captura y logs
         if: always()
