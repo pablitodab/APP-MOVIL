@@ -19,6 +19,7 @@ struct HealthDiagnosticsView: View {
             verdictSection
             if report.mode == .shortcuts {
                 shortcutsSection
+                importsSection
             }
             signingSection
             healthSection
@@ -151,6 +152,37 @@ struct HealthDiagnosticsView: View {
         }
     }
 
+    /// Cómo llegó cada dato la última vez: con «Orígenes» (sin duplicados) o sumado por
+    /// Atajos. Es la forma de saber, sin ver el atajo, si los pasos pueden salir inflados.
+    private var importsSection: some View {
+        Section {
+            ForEach(HealthDiagnosticsReport.importMetrics, id: \.metric) { item in
+                let info = report.bridge?.importInfo(for: item.metric)
+                VStack(alignment: .leading, spacing: 4) {
+                    LabeledContent(item.title) {
+                        Text(HealthDiagnosticsReport.modeLabel(info))
+                            .foregroundStyle(info?.mayDoubleCount(item.metric) == true ? .orange : .secondary)
+                    }
+                    if let info {
+                        if info.mayDoubleCount(item.metric) {
+                            Label("Se suman el iPhone y el Apple Watch: sale más que en Salud.", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                        Text(HealthDiagnosticsReport.detail(info))
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        } header: {
+            Text("Cómo llega cada dato")
+        } footer: {
+            Text("«Sin duplicados» = el atajo manda las muestras sueltas con su origen y la app cuenta como Salud. «Sumado por Atajos» = búsqueda agrupada por día: con iPhone y Apple Watch a la vez, pasos, distancia y kcal activas salen inflados.")
+        }
+    }
+
     private var healthSection: some View {
         Section("HealthKit") {
             LabeledContent("Salud disponible", value: report.healthDataAvailable ? "Sí" : "No")
@@ -183,6 +215,37 @@ final class HealthDiagnosticsReport {
     private(set) var isRequesting = false
 
     private let store = HKHealthStore()
+
+    /// Datos del puente que se muestran en «Cómo llega cada dato».
+    static let importMetrics: [(metric: HealthBridgeMetric, title: String)] = [
+        (.steps, "Pasos"),
+        (.distanceKm, "Distancia"),
+        (.activeKcal, "Kcal activas"),
+        (.basalKcal, "Kcal en reposo"),
+        (.bodyMassKg, "Peso"),
+    ]
+
+    static func modeLabel(_ info: HealthImportInfo?) -> String {
+        switch info?.mode {
+        case .samples?: return "Sin duplicados"
+        case .dailyTotals?: return "Sumado por Atajos"
+        case nil: return "Sin datos desde esta versión"
+        }
+    }
+
+    static func detail(_ info: HealthImportInfo) -> String {
+        var parts = [
+            info.at.formatted(date: .abbreviated, time: .shortened),
+            "\(info.received) valores",
+        ]
+        if !info.sources.isEmpty {
+            parts.append(info.sources.joined(separator: " > "))
+        }
+        if !info.examples.isEmpty {
+            parts.append("p. ej. " + info.examples.map { "«\($0)»" }.joined(separator: " "))
+        }
+        return parts.joined(separator: " · ")
+    }
 
     func refresh() async {
         profile = Result { try ProvisioningProfile.embedded() }
@@ -264,6 +327,14 @@ final class HealthDiagnosticsReport {
         lines.append("Modo: \(mode == .shortcuts ? "Atajos" : mode == .healthKit ? "HealthKit" : "sin Salud")")
         if let bridge {
             lines.append("Atajos: último envío \(bridge.lastImportAt?.formatted() ?? "nunca") · \(bridge.days.count) días · peso \(bridge.bodyMass.map { "\($0.kg) kg" } ?? "—") · \(bridge.pendingWorkouts.count) entrenos pendientes")
+            for item in Self.importMetrics {
+                let info = bridge.importInfo(for: item.metric)
+                var line = "\(item.title): \(Self.modeLabel(info))"
+                if let info {
+                    line += " · " + Self.detail(info)
+                }
+                lines.append(line)
+            }
             if let last = bridge.confirmedWorkouts.last {
                 lines.append("Última confirmación: \(last.confirmedAt.formatted()) · «\(last.loggedSample)»")
             } else {

@@ -277,11 +277,18 @@ struct SaveHealthDataIntent: AppIntent {
         let updated = try await AppDependencies.shared.bridgeStore.importValues(
             metric,
             values: parsed.values,
-            dates: parsed.dates
+            dates: parsed.dates,
+            examples: ShortcutsInputParser.items(values)
         )
         NotificationCenter.default.post(name: .healthBridgeDidChange, object: nil)
         let what = data == .bodyMassKg ? "Peso actualizado" : "Días actualizados"
-        return .result(value: "\(what): \(updated) · valores recibidos: \(parsed.values.count)")
+        var summary = "\(what): \(updated) · valores recibidos: \(parsed.values.count)"
+        if HealthImportInfo.isRecordedByBothDevices(metric) {
+            // Se guarda igual (con un solo dispositivo es correcto), pero se avisa: con
+            // iPhone y Apple Watch, Atajos suma los dos y el total sale inflado.
+            summary += " · AVISO: sin «Orígenes» se suman el iPhone y el Apple Watch y sale más que en Salud. Pon la búsqueda sin agrupar y rellena «Fechas de fin» y «Orígenes» (guía de Atajos)."
+        }
+        return .result(value: summary)
     }
 
     /// Muestras sin agrupar con su origen: GymTracker calcula el total de cada día como Salud.
@@ -301,7 +308,11 @@ struct SaveHealthDataIntent: AppIntent {
         let samples = numbers.indices.map {
             HealthSourceSample(value: numbers[$0], start: starts[$0], end: ends[$0], source: sourceNames[$0])
         }
-        let updated = try await AppDependencies.shared.bridgeStore.importSamples(metric, samples: samples)
+        let updated = try await AppDependencies.shared.bridgeStore.importSamples(
+            metric,
+            samples: samples,
+            examples: ShortcutsInputParser.items(values)
+        )
         NotificationCenter.default.post(name: .healthBridgeDidChange, object: nil)
         let order = HealthSampleMerger.orderedSources(in: samples).joined(separator: " > ")
         return "Días actualizados: \(updated) · muestras recibidas: \(samples.count) · orígenes (manda el primero): \(order)"

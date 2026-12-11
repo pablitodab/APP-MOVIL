@@ -209,6 +209,43 @@ final class ShortcutsHealthBridgeTests: XCTestCase {
         XCTAssertFalse(confirmed.contains { $0.workoutID == ids.first })
     }
 
+    func testRecordsHowEachMetricArrived() async throws {
+        let store = HealthBridgeStore(fileURL: nil, calendar: calendar)
+        try await store.importValues(.steps, values: [34000], dates: [try day(7)], examples: ["34.000", "x", "y", "z"], now: try day(8))
+        try await store.importSamples(.distanceKm, samples: [
+            HealthSourceSample(value: 1.2, start: try day(7, hour: 10), end: try day(7, hour: 11), source: "iPhone de Pablo"),
+            HealthSourceSample(value: 1.1, start: try day(7, hour: 10), end: try day(7, hour: 11), source: "Apple Watch de Pablo"),
+        ], examples: ["1.2", "1.1"], now: try day(8))
+        try await store.importValues(.bodyMassKg, values: [78.5], dates: [try day(7)], now: try day(8))
+
+        let state = await store.snapshot()
+        let steps = try XCTUnwrap(state.importInfo(for: .steps))
+        XCTAssertEqual(steps.mode, .dailyTotals)
+        XCTAssertEqual(steps.received, 1)
+        XCTAssertEqual(steps.examples, ["34.000", "x", "y"])
+        XCTAssertTrue(steps.mayDoubleCount(.steps))
+
+        let distance = try XCTUnwrap(state.importInfo(for: .distanceKm))
+        XCTAssertEqual(distance.mode, .samples)
+        XCTAssertEqual(distance.sources, ["Apple Watch de Pablo", "iPhone de Pablo"])
+        XCTAssertFalse(distance.mayDoubleCount(.distanceKm))
+        XCTAssertEqual(state.days.first?.walkingRunningDistanceMeters ?? 0, 1100, accuracy: 0.001)
+
+        // El peso es una lectura suelta: nunca se duplica.
+        XCTAssertFalse(try XCTUnwrap(state.importInfo(for: .bodyMassKg)).mayDoubleCount(.bodyMassKg))
+        XCTAssertNil(state.importInfo(for: .activeKcal))
+    }
+
+    func testImportInfoSurvivesDiskRoundTrip() async throws {
+        let url = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let store = HealthBridgeStore(fileURL: url, calendar: calendar)
+        try await store.importValues(.activeKcal, values: [650.5], dates: [try day(7)], examples: ["650.5"], now: try day(8))
+        let reloaded = await HealthBridgeStore(fileURL: url, calendar: calendar).snapshot()
+        XCTAssertEqual(reloaded.importInfo(for: .activeKcal)?.examples, ["650.5"])
+        XCTAssertEqual(reloaded.importInfo(for: .activeKcal)?.mode, .dailyTotals)
+    }
+
     func testFileFromPreviousVersionStillLoads() async throws {
         let url = temporaryFile()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -220,6 +257,7 @@ final class ShortcutsHealthBridgeTests: XCTestCase {
         // Archivo como lo escribía la versión anterior: sin «confirmedWorkouts».
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         json.removeValue(forKey: "confirmedWorkouts")
+        json.removeValue(forKey: "imports")
         try JSONSerialization.data(withJSONObject: json).write(to: url)
 
         let state = await HealthBridgeStore(fileURL: url, calendar: calendar).snapshot()
@@ -227,5 +265,6 @@ final class ShortcutsHealthBridgeTests: XCTestCase {
         XCTAssertEqual(state.pendingWorkouts, [record])
         XCTAssertEqual(state.lastImportAt, try day(11))
         XCTAssertTrue(state.confirmedWorkouts.isEmpty)
+        XCTAssertTrue(state.imports.isEmpty)
     }
 }

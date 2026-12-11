@@ -77,13 +77,18 @@ Repite el bloque con estos tipos y unidades (la unidad se elige en *Buscar muest
 | Distancia andando + corriendo | km | Distancia (km) |
 | Energía activa | kcal | Calorías activas (kcal) |
 | Energía en reposo | kcal | Calorías en reposo (kcal) |
-| Minutos de ejercicio | min | Minutos de ejercicio |
 | Peso (opcional) | kg | Peso (kg); aquí *Más reciente primero*, *Límite* 1, *Fechas* = Fecha de inicio y *Fechas de fin* y *Orígenes* vacíos |
 | VO2 máx. (opcional; puede llamarse *Capacidad cardiorrespiratoria*) | mL/(kg·min) | VO2max (ml/kg/min); sin límite, *Fechas* = Fecha de inicio (obligatorio) y *Fechas de fin* y *Orígenes* vacíos |
 
 **Los días anteriores a esos 35** conservan lo que se importó antes, que con iPhone y reloj a la vez estaba inflado. Para corregirlos, ejecuta el atajo una vez con *el último año* en las búsquedas de pasos, distancia y calorías (tarda más: son muchas muestras) y vuelve después a *los últimos 35 días*. El primer día de la búsqueda puede venir a medias, así que la app solo lo rellena si aún no tenía dato.
 
-**Modo antiguo:** si en *Guardar* dejas *Orígenes* vacío, la app guarda la búsqueda tal cual (agrupada por día, con *Completar las que faltan*), sumando todos los orígenes como hacía antes.
+**Modo antiguo:** si en *Guardar* dejas *Orígenes* vacío, la app guarda la búsqueda tal cual (agrupada por día, con *Completar las que faltan*), sumando todos los orígenes. Con iPhone y Apple Watch a la vez, pasos, distancia y kcal activas salen hasta el doble que en Salud. La acción lo avisa en su resultado («AVISO: sin «Orígenes»…»).
+
+**Comprobar que no se duplica:** *Ajustes → Diagnóstico de Salud → Cómo llega cada dato* dice, para cada dato, cómo llegó la última vez (`HealthImportInfo` en `HealthBridge.json`): *Sin duplicados* (muestras sueltas con origen, con los orígenes en orden de prioridad) o *Sumado por Atajos* en naranja (modo antiguo). También enseña los tres primeros valores tal como los mandó Atajos, para ver su formato de número.
+
+**Números:** Atajos manda los valores como texto. «1.234» suelto es ambiguo (¿mil doscientos o uno coma dos?), así que `ShortcutsInputParser` mira toda la lista: si algún valor delata el separador decimal («0.5», «512.25», «1.234,5»), se usa para todos. Si nada lo delata, decide el idioma del iPhone. Antes, con el iPhone en español, unas kcal de «650.123» se guardaban como 650123.
+
+**Minutos de ejercicio** ya no se muestran en Progreso: puedes borrar ese bloque del atajo (si se queda, no molesta).
 
 ### Atajo 2: «GymTracker a Salud»
 
