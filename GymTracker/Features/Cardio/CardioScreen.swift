@@ -33,7 +33,7 @@ struct CardioScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            GymList {
                 Section {
                     CardioWeekCard(sessions: sessions) { logging = true }
                         .plainListRow()

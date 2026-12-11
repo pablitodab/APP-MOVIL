@@ -15,7 +15,7 @@ struct HealthDiagnosticsView: View {
     @State private var report = HealthDiagnosticsReport()
 
     var body: some View {
-        Form {
+        GymForm {
             verdictSection
             if report.mode == .shortcuts {
                 shortcutsSection

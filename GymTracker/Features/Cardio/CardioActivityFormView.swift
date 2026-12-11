@@ -28,7 +28,7 @@ struct CardioActivityFormSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            GymList {
                 Section("Máquina o lugar") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Theme.Spacing.s)], spacing: Theme.Spacing.s) {
                         ForEach(CardioEquipment.allCases) { option in

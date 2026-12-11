@@ -14,7 +14,7 @@ struct TemplateListView: View {
     @State private var creating = false
 
     var body: some View {
-        List {
+        GymList {
             ForEach(WorkoutTemplate.sortedForDisplay(templates)) { template in
                 NavigationLink(value: WorkoutRoute.template(template)) {
                     TemplateRow(template: template)

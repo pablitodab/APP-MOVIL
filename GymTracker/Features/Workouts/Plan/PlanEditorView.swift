@@ -33,7 +33,7 @@ struct PlanEditorView: View {
 
     var body: some View {
         let config = config
-        List {
+        GymList {
             Section {
                 Picker("Modo", selection: Binding(get: { config.mode }, set: { mode in update { $0.mode = mode } })) {
                     Text("Sin plan").tag(PlanMode.none)

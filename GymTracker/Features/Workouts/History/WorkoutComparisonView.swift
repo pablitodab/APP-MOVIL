@@ -17,7 +17,7 @@ struct WorkoutComparisonView: View {
     }
 
     var body: some View {
-        List {
+        GymList {
             Section {
                 workoutPicker("A", selection: $baseline)
                 workoutPicker("B", selection: $current)

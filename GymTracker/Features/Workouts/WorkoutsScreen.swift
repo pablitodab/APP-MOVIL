@@ -20,7 +20,7 @@ struct WorkoutsScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            GymList {
                 SigningExpirySection(monitor: signingExpiry)
 
                 Section {

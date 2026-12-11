@@ -24,7 +24,7 @@ struct ExercisePickerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            GymList {
                 if canCreate {
                     Section {
                         Button {

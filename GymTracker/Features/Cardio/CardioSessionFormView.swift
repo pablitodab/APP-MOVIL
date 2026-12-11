@@ -40,7 +40,7 @@ struct CardioSessionFormSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            GymForm {
                 activitySection
                 if activity != nil {
                     sessionSection

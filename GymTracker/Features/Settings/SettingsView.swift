@@ -51,7 +51,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            GymForm {
                 workoutSection
                 backupSection
                 healthSection
