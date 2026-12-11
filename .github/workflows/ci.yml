@@ -167,42 +167,42 @@ jobs:
         run: |
           sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/dark-7-cardio.png --out /tmp/t.jpg >/dev/null
           base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c || [ -n "$c" ]; do i=$((i+1)); echo "::notice title=dark-7-cardio-$i::$c"; done < /tmp/t.b64
+          i=0; while read -r c; do i=$((i+1)); echo "::notice title=dark-7-cardio-$i::$c"; done < /tmp/t.b64
 
       - name: TEMPORAL miniatura dark-13-ajustes
         if: always()
         run: |
           sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/dark-13-ajustes.png --out /tmp/t.jpg >/dev/null
           base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c || [ -n "$c" ]; do i=$((i+1)); echo "::notice title=dark-13-ajustes-$i::$c"; done < /tmp/t.b64
+          i=0; while read -r c; do i=$((i+1)); echo "::notice title=dark-13-ajustes-$i::$c"; done < /tmp/t.b64
 
       - name: TEMPORAL miniatura dark-1-inicio
         if: always()
         run: |
           sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/dark-1-inicio.png --out /tmp/t.jpg >/dev/null
           base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c || [ -n "$c" ]; do i=$((i+1)); echo "::notice title=dark-1-inicio-$i::$c"; done < /tmp/t.b64
+          i=0; while read -r c; do i=$((i+1)); echo "::notice title=dark-1-inicio-$i::$c"; done < /tmp/t.b64
 
       - name: TEMPORAL miniatura dark-8-registrar-cardio
         if: always()
         run: |
           sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/dark-8-registrar-cardio.png --out /tmp/t.jpg >/dev/null
           base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c || [ -n "$c" ]; do i=$((i+1)); echo "::notice title=dark-8-registrar-cardio-$i::$c"; done < /tmp/t.b64
+          i=0; while read -r c; do i=$((i+1)); echo "::notice title=dark-8-registrar-cardio-$i::$c"; done < /tmp/t.b64
 
       - name: TEMPORAL miniatura light-7-cardio
         if: always()
         run: |
           sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/light-7-cardio.png --out /tmp/t.jpg >/dev/null
           base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c || [ -n "$c" ]; do i=$((i+1)); echo "::notice title=light-7-cardio-$i::$c"; done < /tmp/t.b64
+          i=0; while read -r c; do i=$((i+1)); echo "::notice title=light-7-cardio-$i::$c"; done < /tmp/t.b64
 
       - name: TEMPORAL miniatura light-13-ajustes
         if: always()
         run: |
           sips -Z 560 -s format jpeg -s formatOptions 40 build/smoke/light-13-ajustes.png --out /tmp/t.jpg >/dev/null
           base64 -i /tmp/t.jpg | tr -d '\n' | fold -w 4000 > /tmp/t.b64
-          i=0; while read -r c || [ -n "$c" ]; do i=$((i+1)); echo "::notice title=light-13-ajustes-$i::$c"; done < /tmp/t.b64
+          i=0; while read -r c; do i=$((i+1)); echo "::notice title=light-13-ajustes-$i::$c"; done < /tmp/t.b64
 
       - name: Subir captura y logs
         if: always()
