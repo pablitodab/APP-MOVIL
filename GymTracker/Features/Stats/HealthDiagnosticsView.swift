@@ -11,56 +11,48 @@ import GymCore
 /// sin HealthKit) es invisible: Salud no muestra la hoja de permisos ni lista la app
 /// en Fuentes, y desde fuera parece un "permiso denegado".
 struct HealthDiagnosticsView: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var report = HealthDiagnosticsReport()
 
     var body: some View {
-        NavigationStack {
-            Form {
-                verdictSection
-                if report.mode == .shortcuts {
-                    shortcutsSection
+        Form {
+            verdictSection
+            if report.mode == .shortcuts {
+                shortcutsSection
+            }
+            signingSection
+            healthSection
+
+            Section {
+                Button {
+                    Task { await report.requestAuthorization() }
+                } label: {
+                    Label("Pedir permiso a Salud ahora", systemImage: "heart.text.square")
                 }
-                signingSection
-                healthSection
+                .disabled(report.isRequesting || !report.healthDataAvailable)
 
-                Section {
-                    Button {
-                        Task { await report.requestAuthorization() }
-                    } label: {
-                        Label("Pedir permiso a Salud ahora", systemImage: "heart.text.square")
-                    }
-                    .disabled(report.isRequesting || !report.healthDataAvailable)
-
-                    if let result = report.requestResult {
-                        Text(result)
-                            .font(.footnote.monospaced())
-                            .textSelection(.enabled)
-                    }
-                } footer: {
-                    Text("Si todo está bien, aparece la hoja de permisos de Salud. Si no aparece, aquí se ve el error exacto que devuelve HealthKit.")
+                if let result = report.requestResult {
+                    Text(result)
+                        .font(.footnote.monospaced())
+                        .textSelection(.enabled)
                 }
+            } footer: {
+                Text("Si todo está bien, aparece la hoja de permisos de Salud. Si no aparece, aquí se ve el error exacto que devuelve HealthKit.")
+            }
 
-                Section {
-                    Button {
-                        UIPasteboard.general.string = report.plainText
-                    } label: {
-                        Label("Copiar informe", systemImage: "doc.on.doc")
-                    }
+            Section {
+                Button {
+                    UIPasteboard.general.string = report.plainText
+                } label: {
+                    Label("Copiar informe", systemImage: "doc.on.doc")
                 }
             }
-            .navigationTitle("Diagnóstico de Salud")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Cerrar") { dismiss() }
-                }
-            }
-            .task { await report.refresh() }
-            .onReceive(NotificationCenter.default.publisher(for: .healthBridgeDidChange)) { _ in
-                Task { await report.refresh() }
-            }
+        }
+        .navigationTitle("Diagnóstico de Salud")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await report.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: .healthBridgeDidChange)) { _ in
+            Task { await report.refresh() }
         }
     }
 
@@ -180,12 +172,7 @@ final class HealthDiagnosticsReport {
 
     let bundleIdentifier = Bundle.main.bundleIdentifier ?? "—"
     /// Con el número de build, que coincide con el del artefacto GymTracker-ipa-N.
-    let appVersion: String = {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "—"
-        let build = info?["CFBundleVersion"] as? String ?? "—"
-        return "\(version) (build \(build))"
-    }()
+    let appVersion = AppVersion.display
     let healthDataAvailable = HKHealthStore.isHealthDataAvailable()
     let mode = AppDependencies.shared.healthMode
     private(set) var bridge: HealthBridgeState? = nil
