@@ -114,7 +114,7 @@ struct BackupView: View {
     private var shortcutSection: some View {
         Section {
             Label {
-                Text("Acción «Exportar copia de GymTracker» + «Guardar archivo» en tu carpeta de OneDrive, en una automatización diaria.")
+                Text("Acción «Exportar copia de GymTracker» + «Guardar archivo» en una carpeta de iCloud Drive, en una automatización diaria.")
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: "clock.arrow.circlepath")
@@ -122,7 +122,7 @@ struct BackupView: View {
         } header: {
             Text("Copia automática con Atajos")
         } footer: {
-            Text("Cada ejecución crea un archivo con la fecha en el nombre, así se conservan copias de días anteriores.")
+            Text("Cada ejecución crea un archivo con la fecha en el nombre, así se conservan copias de días anteriores. Atajos no deja elegir una carpeta fija de OneDrive: para OneDrive usa «Exportar copia…».")
         }
     }
 
