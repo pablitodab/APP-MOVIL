@@ -9,6 +9,9 @@ struct RootTabView: View {
     }
 
     @State private var selection: Tab
+    /// Cambia al restaurar una copia: se reconstruyen las pestañas para que ninguna pantalla
+    /// siga mostrando modelos borrados.
+    @State private var dataGeneration = 0
 
     init() {
         Theme.configureAppearance()
@@ -22,7 +25,11 @@ struct RootTabView: View {
 
     var body: some View {
         content
+            .id(dataGeneration)
             .fontDesign(.rounded)
+            .onReceive(NotificationCenter.default.publisher(for: .gymDataDidRestore)) { _ in
+                dataGeneration += 1
+            }
     }
 
     @ViewBuilder
