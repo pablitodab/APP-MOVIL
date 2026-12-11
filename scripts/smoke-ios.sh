@@ -81,12 +81,13 @@ for appearance in light dark; do
   shot "$appearance-3-registro" -tab workouts -openActiveWorkout
   shot "$appearance-4-progreso" -tab progress
   shot "$appearance-4b-series-musculo" -tab progress -muscleSets
-  shot "$appearance-5-ejercicios" -tab workouts -noActiveWorkout -exercises
-  shot "$appearance-6-nuevo-ejercicio" -tab workouts -noActiveWorkout -exercises -newExercise
+  shot "$appearance-5-ejercicios" -tab exercises -noActiveWorkout
+  shot "$appearance-6-nuevo-ejercicio" -tab exercises -noActiveWorkout -newExercise
   shot "$appearance-7-cardio" -tab cardio
   shot "$appearance-8-registrar-cardio" -tab cardio -newCardio
   shot "$appearance-9-plan-ciclo" -tab workouts -noActiveWorkout -openPlan
   shot "$appearance-10-plan-semana" -tab workouts -noActiveWorkout -openPlan -weeklyPlan
   shot "$appearance-11-firma-caduca" -tab workouts -noActiveWorkout -signingExpiresInHours 30
   shot "$appearance-12-firma-aviso" -tab workouts -noActiveWorkout -signingExpiresInHours 120
+  shot "$appearance-13-ajustes" -tab workouts -noActiveWorkout -settings -signingExpiresInHours 120
 done

@@ -13,8 +13,10 @@ App personal de iOS para registrar entrenamientos de gimnasio, ver progreso y si
 - Fase 1 (fundación): estructura, modelo de datos, cálculo de calorías, contrato de Salud.
 - Integración real con HealthKit (`GymTracker/Health/HealthKitService.swift`): lectura de pasos, distancia, minutos de ejercicio, kcal activas/basales y peso; guardado de entrenos de fuerza.
 - Pestaña **Progreso**: calendario, racha semanal y estadísticas (ver abajo).
-- Pestaña **Entrenamientos**: registro en vivo, plantillas (rutinas), cierre con calorías y envío a Salud, historial de entrenamientos, historial por ejercicio y comparaciones (ver abajo).
+- Pestaña **Entrenamiento**: lo que toca hoy según el plan, registro en vivo, plantillas (rutinas) y cierre con calorías y envío a Salud (ver abajo).
+- Pestaña **Ejercicios**: catálogo con filtro por músculo e historial y progresión de cada ejercicio.
 - Pestaña **Cardio**: sesiones apuntadas a mano (no van a Salud), ritmo caminando/corriendo, gráficas semanales, récords, comparación y VO2max (ver abajo).
+- **Ajustes** (engranaje arriba a la derecha en cada pestaña): sobrecarga progresiva y descanso entre series, copia de seguridad, Salud y Atajos con su diagnóstico, caducidad de la firma con su aviso y versión de la app.
 - **Copia de seguridad** completa en JSON: a OneDrive/Archivos a mano, o diaria a iCloud Drive con Atajos, y restauración (ver abajo).
 
 ## Instalar en el iPhone desde Windows (Sideloadly)
@@ -30,11 +32,11 @@ No hace falta un Mac: el `.ipa` se compila en GitHub Actions.
 
 Limitaciones de una cuenta de Apple gratuita:
 
-- **La firma caduca a los 7 días.** Pasado ese plazo la app no abre hasta que la vuelvas a instalar con Sideloadly (los datos se conservan si reinstalas encima sin borrarla). Sideloadly puede refrescarla automáticamente si el PC y el iPhone están en la misma red. La app avisa en *Entrenamientos* cuando quedan 2 días o menos y, si activas el aviso, manda una notificación el día antes a las 10:00.
+- **La firma caduca a los 7 días.** Pasado ese plazo la app no abre hasta que la vuelvas a instalar con Sideloadly (los datos se conservan si reinstalas encima sin borrarla). Sideloadly puede refrescarla automáticamente si el PC y el iPhone están en la misma red. La app avisa en *Entrenamiento* cuando quedan 2 días o menos y, si activas el aviso en *Ajustes → Firma de la app*, manda una notificación el día antes a las 10:00.
 - Máximo 3 apps instaladas así a la vez.
 - Una cuenta de Apple Developer de pago (99 $/año) amplía la firma a 1 año.
 
-**Si Salud no pide permisos y la app no sale en Salud > Fuentes:** abre *Progreso* y pulsa el estetoscopio (*Diagnóstico de Salud*). Muestra si el perfil con el que Sideloadly firmó la app incluye HealthKit, el estado de los permisos y el error exacto de HealthKit al pedirlos. Si "HealthKit en el perfil" es *No*, iOS le ha quitado Salud a la app en la instalación: no se arregla en Ajustes, hay que reinstalar con una firma cuyo App ID tenga HealthKit. *Copiar informe* copia el diagnóstico en texto.
+**Si Salud no pide permisos y la app no sale en Salud > Fuentes:** abre *Ajustes* (engranaje) → *Diagnóstico de Salud*. Muestra si el perfil con el que Sideloadly firmó la app incluye HealthKit, el estado de los permisos y el error exacto de HealthKit al pedirlos. Si "HealthKit en el perfil" es *No*, iOS le ha quitado Salud a la app en la instalación: no se arregla en Ajustes, hay que reinstalar con una firma cuyo App ID tenga HealthKit. *Copiar informe* copia el diagnóstico en texto.
 
 Por qué el IPA lleva una firma ad-hoc: Sideloadly toma los *entitlements* (permisos como HealthKit) de la firma existente. Un IPA sin ninguna firma perdería el permiso de Salud. `scripts/build-ipa.sh` firma ad-hoc con `GymTracker.entitlements` y el CI falla si el entitlement de HealthKit no queda incrustado.
 
@@ -44,7 +46,7 @@ Con Sideloadly y un Apple ID gratuito la app no puede usar HealthKit (ver arriba
 
 - **Leer:** el atajo «Salud a GymTracker» busca en Salud las muestras de cada dato (con su origen) y se las pasa a la app con la acción *Guardar datos de Salud en GymTracker*, que calcula los totales por día sin contar dos veces lo que registran a la vez el iPhone y el Apple Watch (`HealthSampleMerger`). Se guardan en `Application Support/HealthBridge.json` (`HealthBridgeStore`). Antes del primer envío, Progreso dice que falta el atajo en vez de mostrar ceros.
 - **Escribir:** al terminar un entrenamiento con "Guardar en Salud", la app lo deja en cola y abre el atajo «GymTracker a Salud», que toma el más antiguo con *Próximo entrenamiento para Salud* (sin bucle: dentro de «Repetir» Atajos no expone las propiedades del ítem), lo registra con *Registrar entrenamiento*, lo marca con *Marcar entrenamiento como registrado en Salud* y vuelve a la app. Solo se marca si el atajo pasa el resultado de *Registrar entrenamiento* (`HealthWorkoutConfirmation`); si no, el detalle lo muestra como pendiente. Las marcas de versiones anteriores, que no lo comprobaban (`healthKitWorkoutID == id`), salen como «Sin confirmar en Salud» y se pueden reenviar.
-- Botones para ejecutar los dos atajos y el estado del puente (último envío, días, pendientes) en *Progreso → estetoscopio*. En Progreso, el botón de flechas ejecuta «Salud a GymTracker».
+- Botones para ejecutar los dos atajos y el estado del puente (último envío, días, pendientes) en *Ajustes → Salud y Atajos* y *Ajustes → Diagnóstico de Salud*. En Progreso, el botón de flechas ejecuta «Salud a GymTracker».
 
 Los nombres de los atajos tienen que ser **exactamente** «Salud a GymTracker» y «GymTracker a Salud» (`HealthShortcuts`). Los nombres de las acciones de Atajos pueden variar un poco según la versión de iOS.
 
@@ -124,7 +126,7 @@ La primera vez que se ejecuten, Atajos pedirá permiso para leer y escribir en S
 
 Los datos viven solo en el iPhone (SwiftData sin iCloud: la firma gratuita no permite iCloud ni App Groups). Si se borra la app o falla una reinstalación, se pierden. La copia es un archivo JSON con **todo**: los 15 modelos del esquema (entrenamientos con ejercicios y series, catálogo y músculos, plantillas, plan, cardio, VO2max y el estado del entreno en curso) y lo recibido de Salud con el atajo (`HealthBridge.json`).
 
-- **A mano:** *Progreso → botón del disco (arriba a la izquierda) → Exportar copia…* y elige una carpeta de OneDrive en el selector de Archivos.
+- **A mano:** *Ajustes (engranaje) → Copia de seguridad → Exportar copia…* y elige una carpeta de OneDrive en el selector de Archivos.
 - **Automática:** acción de Atajos *Exportar copia de GymTracker* (`ExportBackupIntent`), que devuelve el archivo. Atajo de dos acciones con *Guardar archivo* (*Preguntar dónde guardar* desactivado) en una carpeta de **iCloud Drive** y una automatización diaria (*Hora del día → Ejecutar inmediatamente*). Cada copia lleva la fecha en el nombre (`GymTracker-copia-AAAA-MM-DD-HHMM.json`). Probado el 11-dic: el selector de *Guardar archivo* no deja pulsar *Abrir* en una carpeta de OneDrive, así que la copia automática va a iCloud Drive (que iCloud para Windows sincroniza en el PC) y OneDrive queda para la exportación a mano.
 - **Restaurar:** *Copia de seguridad → Restaurar desde un archivo…* Valida el archivo entero antes de tocar nada, enseña qué contiene, guarda lo que hay ahora en *Archivos → En mi iPhone → GymTracker → Copias de seguridad* (las 5 últimas) y **sustituye** todos los datos. Si algo falla a mitad, se vuelven a dejar los datos anteriores.
 
@@ -171,7 +173,8 @@ scripts/build-ipa.sh                         # genera build/GymTracker.ipa
 GymTracker/                    App iOS (solo interfaz e integración con el sistema)
   App/                         Punto de entrada, TabView, inyección de dependencias
   Features/Stats/              Pestaña "Progreso": calendario, racha y estadísticas de Salud
-  Features/Workouts/           Pestaña "Entrenamientos": registro e historiales
+  Features/Workouts/           Pestañas "Entrenamiento" (registro, plan, plantillas) y "Ejercicios"
+  Features/Settings/           Ajustes (engranaje): preferencias, copia, Salud, firma y versión
   Features/Cardio/             Pestaña "Cardio": sesiones manuales, tipos, gráficas y VO2max
   Health/                      HealthKitService: implementación real de HealthService
   Shortcuts/                   Acciones de Atajos (App Intents) del puente con Salud sin HealthKit
@@ -276,7 +279,7 @@ Implementaciones: `HealthKitService` (app real, `GymTracker/Health/`), `Unavaila
 - **iPhone bloqueado**: Salud cifra sus datos y las lecturas fallan con un mensaje ("Desbloquea el iPhone…").
 - **Sin Apple Watch**, *minutos de ejercicio* y *energía basal* normalmente quedan a cero: los genera el reloj, no el iPhone. Pasos, distancia y energía activa sí los registra el iPhone. Los entrenos guardados por la app suman a la energía activa del día, pero no a los minutos de ejercicio. Para "tiempo de entrenamiento" es más fiable sumar la duración de los `Workout` propios.
 
-## Pestaña Entrenamientos
+## Pestañas Entrenamiento y Ejercicios
 
 Código en `GymTracker/Features/Workouts/` (`Logging/` registro en vivo, `History/` historiales y comparación, `Components/` piezas compartidas).
 
@@ -292,7 +295,7 @@ Código en `GymTracker/Features/Workouts/` (`Logging/` registro en vivo, `Histor
 
 Definiciones (en `GymCore/Analysis`, con tests): *serie efectiva* = no es calentamiento y tiene repeticiones; *volumen* = kg × reps de las efectivas; *mejor serie* = la efectiva más pesada (a igual peso, más reps); *1RM estimado* = Epley, solo con 1–12 reps.
 
-- **Plan** (`Plan/`): qué plantilla toca cada día, en dos modos a elegir en *Editar plan*. **Semana**: cada día de lunes a domingo tiene sus plantillas (una plantilla puede ir en varios días; también se eligen con los botones L M X J V S D del editor de la plantilla); los días sin plantilla son de descanso. **Ciclo**: una secuencia de plantillas y descansos (p. ej. P/T, E/B, Pierna, Descanso) que se repite sin mirar la semana. El ciclo **sigue el calendario**: cada día avanza un paso, se entrene o no, así que un entreno no hecho se pierde y no se desplaza (decisión del usuario, 20-nov). *Hoy toca* elige en qué paso estás; reordenar o quitar pasos no cambia lo de hoy. La tarjeta de Entrenamientos muestra lo de hoy con *Empezar* (o *Hecho hoy* si ya terminaste un entreno de esa plantilla) y los próximos 6 días. Lógica pura en `GymCore/Planning/TrainingSchedule.swift`; se guarda como JSON en `TrainingPlan` (V6). Borrar una plantilla la quita del plan.
+- **Plan** (`Plan/`): qué plantilla toca cada día, en dos modos a elegir en *Editar plan*. **Semana**: cada día de lunes a domingo tiene sus plantillas (una plantilla puede ir en varios días; también se eligen con los botones L M X J V S D del editor de la plantilla); los días sin plantilla son de descanso. **Ciclo**: una secuencia de plantillas y descansos (p. ej. P/T, E/B, Pierna, Descanso) que se repite sin mirar la semana. El ciclo **sigue el calendario**: cada día avanza un paso, se entrene o no, así que un entreno no hecho se pierde y no se desplaza (decisión del usuario, 20-nov). *Hoy toca* elige en qué paso estás; reordenar o quitar pasos no cambia lo de hoy. La tarjeta de Entrenamiento muestra lo de hoy con *Empezar* (o *Hecho hoy* si ya terminaste un entreno de esa plantilla) y los próximos 6 días. Lógica pura en `GymCore/Planning/TrainingSchedule.swift`; se guarda como JSON en `TrainingPlan` (V6). Borrar una plantilla la quita del plan.
 
 ## Pestaña Cardio
 
