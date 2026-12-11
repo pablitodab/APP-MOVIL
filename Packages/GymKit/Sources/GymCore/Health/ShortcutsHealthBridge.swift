@@ -155,6 +155,18 @@ public actor HealthBridgeStore {
         state
     }
 
+    /// Sustituye todo lo guardado (al restaurar una copia de seguridad).
+    public func replaceState(_ newState: HealthBridgeState) throws {
+        let previous = state
+        state = newState
+        do {
+            try persist()
+        } catch {
+            state = previous
+            throw error
+        }
+    }
+
     // MARK: Lectura (Salud → app)
 
     /// Guarda los valores de un dato. Cada valor va con su fecha (la de inicio de la

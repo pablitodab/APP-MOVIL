@@ -15,6 +15,7 @@ App personal de iOS para registrar entrenamientos de gimnasio, ver progreso y si
 - Pestaña **Progreso**: calendario, racha semanal y estadísticas (ver abajo).
 - Pestaña **Entrenamientos**: registro en vivo, plantillas (rutinas), cierre con calorías y envío a Salud, historial de entrenamientos, historial por ejercicio y comparaciones (ver abajo).
 - Pestaña **Cardio**: sesiones apuntadas a mano (no van a Salud), ritmo caminando/corriendo, gráficas semanales, récords, comparación y VO2max (ver abajo).
+- **Copia de seguridad** completa en JSON a OneDrive/Archivos, a mano o diaria con Atajos, y restauración (ver abajo).
 
 ## Instalar en el iPhone desde Windows (Sideloadly)
 
@@ -118,6 +119,16 @@ Si en Salud el entreno sale con duración 0, cambia *Duración* por la propiedad
 *Atajos → Automatización → Nueva automatización → App → GymTracker → Se abre → Ejecutar inmediatamente →* «Salud a GymTracker». Así, cada vez que abres la app se actualizan los datos.
 
 La primera vez que se ejecuten, Atajos pedirá permiso para leer y escribir en Salud: acéptalo. Compara una vez los pasos de un día con los de la app Salud: deben salir muy parecidos (la app trabaja al minuto y Salud al segundo, así que puede haber una diferencia pequeña). Si no, avisa con una captura del resultado de la acción.
+
+## Copia de seguridad (OneDrive o Archivos)
+
+Los datos viven solo en el iPhone (SwiftData sin iCloud: la firma gratuita no permite iCloud ni App Groups). Si se borra la app o falla una reinstalación, se pierden. La copia es un archivo JSON con **todo**: los 15 modelos del esquema (entrenamientos con ejercicios y series, catálogo y músculos, plantillas, plan, cardio, VO2max y el estado del entreno en curso) y lo recibido de Salud con el atajo (`HealthBridge.json`).
+
+- **A mano:** *Progreso → botón del disco (arriba a la izquierda) → Exportar copia…* y elige una carpeta de OneDrive en el selector de Archivos.
+- **Automática:** acción de Atajos *Exportar copia de GymTracker* (`ExportBackupIntent`), que devuelve el archivo. Atajo de dos acciones con *Guardar archivo* en la carpeta de OneDrive y una automatización diaria (*Hora del día → Ejecutar inmediatamente*). Cada copia lleva la fecha en el nombre (`GymTracker-copia-AAAA-MM-DD-HHMM.json`).
+- **Restaurar:** *Copia de seguridad → Restaurar desde un archivo…* Valida el archivo entero antes de tocar nada, enseña qué contiene, guarda lo que hay ahora en *Archivos → En mi iPhone → GymTracker → Copias de seguridad* (las 5 últimas) y **sustituye** todos los datos. Si algo falla a mitad, se vuelven a dejar los datos anteriores.
+
+Formato (`GymCore/Backup/GymBackup.swift`): `format = "gymtracker-backup"`, `formatVersion` (sube solo si una versión anterior de la app no podría leerlo), `schemaVersion` informativo, un registro por modelo con los valores `...Raw` tal cual y fechas ISO 8601 UTC con milisegundos. Las listas ausentes se leen vacías, así que un modelo nuevo se añade como lista nueva sin romper copias antiguas. **Al cambiar el esquema hay que actualizar la copia** (`GymData/Backup/GymBackup+Store.swift`); `BackupStoreTests` falla si el esquema tiene un modelo que la copia no conoce y comprueba la ida y vuelta exacta exportar → JSON → restaurar → exportar.
 
 ## Salud con cuenta de pago: TestFlight
 

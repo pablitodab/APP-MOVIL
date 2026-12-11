@@ -22,6 +22,7 @@ struct StatsScreen: View {
     @State private var range: StatsRange = .week
     @State private var offset = 0
     @State private var showsDiagnostics = false
+    @State private var showsBackup = false
 
     private let calendar = GymCalendar.make()
 
@@ -80,9 +81,19 @@ struct StatsScreen: View {
                         Label("Diagnóstico de Salud", systemImage: "stethoscope")
                     }
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showsBackup = true
+                    } label: {
+                        Label("Copia de seguridad", systemImage: "externaldrive")
+                    }
+                }
             }
             .sheet(isPresented: $showsDiagnostics) {
                 HealthDiagnosticsView()
+            }
+            .sheet(isPresented: $showsBackup) {
+                BackupView()
             }
             .refreshable { await reloadHealth() }
             // Modo Atajos: los datos llegan cuando el atajo termina (con la app abierta o al volver a ella).
