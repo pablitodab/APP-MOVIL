@@ -35,30 +35,6 @@ final class ShortcutsInputParserTests: XCTestCase {
         XCTAssertEqual(try ShortcutsInputParser.numbers(["-0.125"], locale: spain), [-0.125])
     }
 
-    func testTheRestOfTheListRevealsTheDecimalSeparator() throws {
-        // Kcal de un día con punto decimal e iPhone en español: «650.123» suelto parecería
-        // 650123, pero «512.5» en la misma lista delata que el punto es el decimal.
-        XCTAssertEqual(try ShortcutsInputParser.numbers(["650.123\n512.5\n1.234"], locale: spain), [650.123, 512.5, 1.234])
-        XCTAssertEqual(try ShortcutsInputParser.numbers(["0.523", "1.234"], locale: spain), [0.523, 1.234])
-        // Con comas como decimal, un «1,234» del inglés deja de ser 1234.
-        XCTAssertEqual(try ShortcutsInputParser.numbers(["1,234", "0,5"], locale: us), [1.234, 0.5])
-        // Miles evidentes en la lista: «8.432» sigue siendo 8432 aunque haya coma decimal.
-        XCTAssertEqual(try ShortcutsInputParser.numbers(["8.432", "1.234,5"], locale: spain), [8432, 1234.5])
-        XCTAssertEqual(try ShortcutsInputParser.numbers(["17.234", "12.345.678"], locale: spain), [17234, 12_345_678])
-        // Pasos en español sin pistas: se mantiene el criterio del idioma.
-        XCTAssertEqual(try ShortcutsInputParser.numbers(["17.234", "8.432", "523"], locale: spain), [17234, 8432, 523])
-        // Pistas contradictorias: cada valor por su cuenta.
-        XCTAssertEqual(try ShortcutsInputParser.numbers(["0.5", "0,25", "8.432"], locale: spain), [0.5, 0.25, 8432])
-    }
-
-    func testDecimalSeparatorEvidence() {
-        XCTAssertNil(ShortcutsInputParser.decimalSeparator(in: ["8.432", "523"]))
-        XCTAssertEqual(ShortcutsInputParser.decimalSeparator(in: ["8.432", "2068.125"]), ".")
-        XCTAssertEqual(ShortcutsInputParser.decimalSeparator(in: ["78,5 kg"]), ",")
-        XCTAssertEqual(ShortcutsInputParser.decimalSeparator(in: ["12.345.678"]), ",")
-        XCTAssertNil(ShortcutsInputParser.decimalSeparator(in: ["0.5", "0,5"]))
-    }
-
     func testRejectsTextWithoutNumbers() {
         XCTAssertThrowsError(try ShortcutsInputParser.numbers(["Pasos"], locale: spain)) { error in
             XCTAssertEqual(error as? ShortcutsInputParser.ParseError, .invalidNumber("Pasos"))
@@ -108,5 +84,29 @@ final class ShortcutsInputParserTests: XCTestCase {
         )
         XCTAssertFalse(result.datesWereInferred)
         XCTAssertEqual(result.dates.map { calendar.component(.day, from: $0) }, [1, 2])
+    }
+
+    func testTheRestOfTheListRevealsTheDecimalSeparator() throws {
+        // Kcal de un día con punto decimal e iPhone en español: «650.123» suelto parecería
+        // 650123, pero «512.5» en la misma lista delata que el punto es el decimal.
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["650.123\n512.5\n1.234"], locale: spain), [650.123, 512.5, 1.234])
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["0.523", "1.234"], locale: spain), [0.523, 1.234])
+        // Con comas como decimal, un «1,234» del inglés deja de ser 1234.
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["1,234", "0,5"], locale: us), [1.234, 0.5])
+        // Miles evidentes en la lista: «8.432» sigue siendo 8432 aunque haya coma decimal.
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["8.432", "1.234,5"], locale: spain), [8432, 1234.5])
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["17.234", "12.345.678"], locale: spain), [17234, 12_345_678])
+        // Pasos en español sin pistas: se mantiene el criterio del idioma.
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["17.234", "8.432", "523"], locale: spain), [17234, 8432, 523])
+        // Pistas contradictorias: cada valor por su cuenta.
+        XCTAssertEqual(try ShortcutsInputParser.numbers(["0.5", "0,25", "8.432"], locale: spain), [0.5, 0.25, 8432])
+    }
+
+    func testDecimalSeparatorEvidence() {
+        XCTAssertNil(ShortcutsInputParser.decimalSeparator(in: ["8.432", "523"]))
+        XCTAssertEqual(ShortcutsInputParser.decimalSeparator(in: ["8.432", "2068.125"]), ".")
+        XCTAssertEqual(ShortcutsInputParser.decimalSeparator(in: ["78,5 kg"]), ",")
+        XCTAssertEqual(ShortcutsInputParser.decimalSeparator(in: ["12.345.678"]), ",")
+        XCTAssertNil(ShortcutsInputParser.decimalSeparator(in: ["0.5", "0,5"]))
     }
 }
