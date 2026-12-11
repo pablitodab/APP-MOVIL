@@ -162,6 +162,16 @@ jobs:
       - name: Abrir la app en el simulador
         run: scripts/smoke-ios.sh
 
+      - name: TEMPORAL miniaturas de Progreso e historial (anotaciones)
+        if: always()
+        run: |
+          cd build/smoke
+          for f in dark-4-progreso.png dark-4b-series-musculo.png dark-4d-progreso-ano.png dark-4e-grafica-pasos.png dark-8b-historial.png light-4-progreso.png light-1-inicio.png; do
+            [ -f "$f" ] || continue
+            sips -Z 640 -s format jpeg -s formatOptions 55 "$f" --out "/tmp/${f%.png}.jpg" >/dev/null
+            echo "::notice title=${f%.png}::$(base64 -i "/tmp/${f%.png}.jpg" | tr -d '\n')"
+          done
+
       - name: Subir captura y logs
         if: always()
         uses: actions/upload-artifact@v4

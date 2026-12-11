@@ -15,6 +15,7 @@ import Foundation
 /// - `-statsRange week|month|year`: periodo inicial de Progreso.
 /// - `-openMetric <StatsMetric.rawValue>`: abre la gráfica de esa métrica en Progreso.
 /// - `-openPlan`: abre el editor del plan.
+/// - `-openHistory`: abre el historial completo de entrenamientos.
 /// - `-weeklyPlan`: plan por días de la semana en vez de ciclo.
 /// - `-settings`: abre Ajustes.
 /// - `-signingExpiresInHours N`: simula que la firma caduca dentro de N horas (aviso de Inicio).
@@ -52,6 +53,8 @@ enum ScreenshotMode {
     static var opensSettings: Bool { isEnabled && arguments.contains("-settings") }
 
     static var opensPlan: Bool { isEnabled && arguments.contains("-openPlan") }
+
+    static var opensHistory: Bool { isEnabled && arguments.contains("-openHistory") }
 
     static var usesWeeklyPlan: Bool { isEnabled && arguments.contains("-weeklyPlan") }
 

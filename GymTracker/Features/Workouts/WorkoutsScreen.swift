@@ -67,6 +67,7 @@ struct WorkoutsScreen: View {
             .task {
                 if ScreenshotMode.opensActiveWorkout, launcher.presented == nil { launcher.presented = inProgress.first }
                 if ScreenshotMode.opensPlan, path.isEmpty { path.append(WorkoutRoute.plan) }
+                if ScreenshotMode.opensHistory, path.isEmpty { path.append(WorkoutRoute.history) }
             }
             #endif
         }
