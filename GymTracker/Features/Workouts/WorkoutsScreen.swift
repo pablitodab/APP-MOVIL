@@ -4,8 +4,8 @@ import GymCore
 import GymData
 
 /// Pestaña "Entrenamiento": empezar o continuar un entrenamiento, lo que toca hoy según el
-/// plan y las plantillas. El historial de entrenos está en Progreso y el catálogo de
-/// ejercicios en su propia pestaña.
+/// plan, las plantillas y los últimos entrenos (con acceso al historial completo). El
+/// catálogo de ejercicios está en su propia pestaña.
 struct WorkoutsScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(WorkoutLauncher.self) private var launcher
@@ -20,7 +20,7 @@ struct WorkoutsScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            GymList {
                 SigningExpirySection(monitor: signingExpiry)
 
                 Section {
@@ -53,6 +53,8 @@ struct WorkoutsScreen: View {
                     onShowAll: { path.append(WorkoutRoute.templates) },
                     onCreate: { creatingTemplate = true }
                 )
+
+                RecentWorkoutsSection(workouts: finished) { path.append(WorkoutRoute.history) }
             }
             .refreshesSigningExpiry(signingExpiry)
             .navigationTitle("Entrenamiento")
@@ -65,6 +67,7 @@ struct WorkoutsScreen: View {
             .task {
                 if ScreenshotMode.opensActiveWorkout, launcher.presented == nil { launcher.presented = inProgress.first }
                 if ScreenshotMode.opensPlan, path.isEmpty { path.append(WorkoutRoute.plan) }
+                if ScreenshotMode.opensHistory, path.isEmpty { path.append(WorkoutRoute.history) }
             }
             #endif
         }

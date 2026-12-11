@@ -35,6 +35,54 @@ public struct BodyMassReading: Codable, Equatable, Sendable {
     }
 }
 
+/// Cómo llegó un dato de Salud la última vez, para el diagnóstico.
+///
+/// Sirve para saber, sin ver el atajo, si los totales pueden venir inflados: con la
+/// búsqueda agrupada por día (`dailyTotals`) Atajos suma lo que cuentan a la vez el
+/// iPhone y el Apple Watch; con las muestras sueltas y su origen (`samples`) la app quita
+/// esos solapes como Salud.
+public struct HealthImportInfo: Codable, Equatable, Sendable {
+    public enum Mode: String, Codable, Sendable {
+        /// Muestras sin agrupar con «Orígenes»: sin duplicados entre iPhone y reloj.
+        case samples
+        /// Valores tal cual (búsqueda agrupada por día): Atajos lo ha sumado todo.
+        case dailyTotals
+    }
+
+    public let mode: Mode
+    public let at: Date
+    /// Valores (o muestras) recibidos.
+    public let received: Int
+    /// Orígenes por prioridad (el primero manda). Vacío en `dailyTotals`.
+    public let sources: [String]
+    /// Los primeros textos tal como los mandó Atajos, para ver su formato de número.
+    public let examples: [String]
+
+    public static let maxExamples = 3
+
+    public init(mode: Mode, at: Date, received: Int, sources: [String] = [], examples: [String] = []) {
+        self.mode = mode
+        self.at = at
+        self.received = received
+        self.sources = sources
+        self.examples = Array(examples.prefix(Self.maxExamples).map { String($0.prefix(40)) })
+    }
+
+    /// Datos que el iPhone y el Apple Watch registran a la vez.
+    public static func isRecordedByBothDevices(_ metric: HealthBridgeMetric) -> Bool {
+        switch metric {
+        case .steps, .distanceKm, .activeKcal: return true
+        case .basalKcal, .exerciseMinutes, .bodyMassKg: return false
+        }
+    }
+
+    /// Los totales pueden contar dos veces lo mismo: llegaron sumados por Atajos y hay
+    /// más de un dispositivo que registra ese dato.
+    public func mayDoubleCount(_ metric: HealthBridgeMetric) -> Bool {
+        mode == .dailyTotals && Self.isRecordedByBothDevices(metric)
+    }
+}
+
 /// Prueba de que el atajo registró un entrenamiento en Salud: el texto con el que Atajos
 /// entrega el resultado de «Registrar entrenamiento». Se guarda para el diagnóstico.
 public struct HealthWorkoutConfirmation: Codable, Equatable, Sendable {
@@ -70,6 +118,12 @@ public struct HealthBridgeState: Codable, Equatable, Sendable {
     public var confirmedWorkouts: [HealthWorkoutConfirmation] = []
     /// Última vez que el atajo envió datos de Salud.
     public var lastImportAt: Date? = nil
+    /// Cómo llegó cada dato la última vez, por `HealthBridgeMetric.rawValue`.
+    public var imports: [String: HealthImportInfo] = [:]
+
+    public func importInfo(for metric: HealthBridgeMetric) -> HealthImportInfo? {
+        imports[metric.rawValue]
+    }
 
     /// Cuántas confirmaciones se guardan (solo sirven para el diagnóstico).
     public static let maxConfirmations = 30
@@ -77,7 +131,7 @@ public struct HealthBridgeState: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case days, bodyMass, pendingWorkouts, confirmedWorkouts, lastImportAt
+        case days, bodyMass, pendingWorkouts, confirmedWorkouts, lastImportAt, imports
     }
 
     // Decodificación tolerante: un archivo de una versión anterior (sin las claves nuevas)
@@ -89,6 +143,7 @@ public struct HealthBridgeState: Codable, Equatable, Sendable {
         pendingWorkouts = try container.decodeIfPresent([HealthWorkoutRecord].self, forKey: .pendingWorkouts) ?? []
         confirmedWorkouts = try container.decodeIfPresent([HealthWorkoutConfirmation].self, forKey: .confirmedWorkouts) ?? []
         lastImportAt = try container.decodeIfPresent(Date.self, forKey: .lastImportAt)
+        imports = try container.decodeIfPresent([String: HealthImportInfo].self, forKey: .imports) ?? [:]
     }
 }
 
@@ -173,9 +228,16 @@ public actor HealthBridgeStore {
     /// muestra de Salud). Si llegan varios valores del mismo día se suman, y el total del
     /// día sustituye al que hubiera: reimportar el mismo periodo no duplica nada.
     ///
+    /// - Parameter examples: los textos tal como llegaron de Atajos (para el diagnóstico).
     /// - Returns: número de días actualizados (1 para el peso si había alguno).
     @discardableResult
-    public func importValues(_ metric: HealthBridgeMetric, values: [Double], dates: [Date], now: Date = .now) throws -> Int {
+    public func importValues(
+        _ metric: HealthBridgeMetric,
+        values: [Double],
+        dates: [Date],
+        examples: [String] = [],
+        now: Date = .now
+    ) throws -> Int {
         guard values.count == dates.count else {
             throw HealthBridgeError.mismatchedCounts(values: values.count, dates: dates.count)
         }
@@ -205,6 +267,12 @@ public actor HealthBridgeStore {
             state.days = byDay.values.sorted { $0.day < $1.day }
             updated = totals.count
         }
+        state.imports[metric.rawValue] = HealthImportInfo(
+            mode: .dailyTotals,
+            at: now,
+            received: values.count,
+            examples: examples
+        )
         state.lastImportAt = now
         try persist()
         return updated
@@ -221,7 +289,12 @@ public actor HealthBridgeStore {
     ///
     /// - Returns: número de días actualizados.
     @discardableResult
-    public func importSamples(_ metric: HealthBridgeMetric, samples: [HealthSourceSample], now: Date = .now) throws -> Int {
+    public func importSamples(
+        _ metric: HealthBridgeMetric,
+        samples: [HealthSourceSample],
+        examples: [String] = [],
+        now: Date = .now
+    ) throws -> Int {
         guard metric != .bodyMassKg else { throw HealthBridgeError.samplesNotSupported }
         if let invalid = samples.first(where: { !$0.value.isFinite || $0.value < 0 }) {
             throw HealthBridgeError.invalidValue(invalid.value)
@@ -253,6 +326,13 @@ public actor HealthBridgeStore {
             }
             state.days = byDay.values.sorted { $0.day < $1.day }
         }
+        state.imports[metric.rawValue] = HealthImportInfo(
+            mode: .samples,
+            at: now,
+            received: samples.count,
+            sources: HealthSampleMerger.orderedSources(in: samples),
+            examples: examples
+        )
         state.lastImportAt = now
         try persist()
         return updated

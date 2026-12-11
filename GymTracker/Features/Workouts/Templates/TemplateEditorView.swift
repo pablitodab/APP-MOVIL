@@ -24,7 +24,7 @@ struct TemplateEditorView: View {
 
     var body: some View {
         let definitionsByID = Dictionary(definitions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        List {
+        GymList {
             Section("Nombre") {
                 TextField("P. ej. Torso, Pierna o Empuje", text: $template.name)
                     .font(.headline)

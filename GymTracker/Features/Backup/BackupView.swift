@@ -21,7 +21,7 @@ struct BackupView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        Form {
+        GymForm {
             exportSection
             shortcutSection
             restoreSection

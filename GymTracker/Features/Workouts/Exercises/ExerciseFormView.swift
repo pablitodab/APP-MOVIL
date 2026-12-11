@@ -35,7 +35,7 @@ struct ExerciseFormView: View {
     @FocusState private var nameFocused: Bool
 
     var body: some View {
-        List {
+        GymList {
             Section {
                 TextField("P. ej. Press banca", text: $name)
                     .font(.headline)

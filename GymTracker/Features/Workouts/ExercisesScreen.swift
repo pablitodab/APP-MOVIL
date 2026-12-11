@@ -11,7 +11,7 @@ struct ExercisesScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            GymList {
                 ExerciseHistorySections(searchText: searchText) { creatingExercise = true }
             }
             .searchable(text: $searchText, prompt: Text("Buscar ejercicio"))

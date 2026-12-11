@@ -88,6 +88,7 @@ for appearance in light dark; do
   shot "$appearance-6-nuevo-ejercicio" -tab exercises -noActiveWorkout -newExercise
   shot "$appearance-7-cardio" -tab cardio
   shot "$appearance-8-registrar-cardio" -tab cardio -newCardio
+  shot "$appearance-8b-historial" -tab workouts -noActiveWorkout -openHistory
   shot "$appearance-9-plan-ciclo" -tab workouts -noActiveWorkout -openPlan
   shot "$appearance-10-plan-semana" -tab workouts -noActiveWorkout -openPlan -weeklyPlan
   shot "$appearance-11-firma-caduca" -tab workouts -noActiveWorkout -signingExpiresInHours 30

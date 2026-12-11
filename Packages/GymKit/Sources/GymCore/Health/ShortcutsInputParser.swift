@@ -32,16 +32,59 @@ public enum ShortcutsInputParser {
     // MARK: Números
 
     public static func numbers(_ texts: [String], locale: Locale = .current) throws -> [Double] {
-        try items(texts).map { item in
-            guard let value = number(from: item, locale: locale) else {
+        let list = items(texts)
+        let batchDecimal = decimalSeparator(in: list)
+        return try list.map { item in
+            guard let value = number(from: item, locale: locale, batchDecimal: batchDecimal) else {
                 throw ParseError.invalidNumber(String(item.prefix(60)))
             }
             return value
         }
     }
 
+    /// Separador decimal que delatan los valores de una misma lista, o `nil` si ninguno lo
+    /// deja claro (o se contradicen).
+    ///
+    /// Todos los valores de una búsqueda de Salud salen del mismo formato. Un «1.234» suelto
+    /// es ambiguo (¿1234 o 1,234?), pero si en la misma lista hay un «0.5» o un «12.35», el
+    /// punto es el decimal en toda la lista. Sin esto, las kcal o los km de un día como
+    /// «650.123» se guardaban como 650123 con el iPhone en español.
+    static func decimalSeparator(in items: [String]) -> Character? {
+        var votes = Set<Character>()
+        for item in items {
+            let kept = item.filter { "0123456789.,".contains($0) }
+            let dots = kept.filter { $0 == "." }.count
+            let commas = kept.filter { $0 == "," }.count
+            switch (dots, commas) {
+            case (0, 0):
+                continue
+            case (_, _) where dots > 0 && commas > 0:
+                // Con los dos, el último es el decimal: "1.234,5" o "1,234.5".
+                if let dot = kept.lastIndex(of: "."), let comma = kept.lastIndex(of: ",") {
+                    votes.insert(dot > comma ? "." : ",")
+                }
+            case (let count, 0) where count > 1:
+                votes.insert(",") // "12.345.678": el punto agrupa miles.
+            case (0, let count) where count > 1:
+                votes.insert(".")
+            default:
+                let separator: Character = dots == 1 ? "." : ","
+                let parts = kept.split(separator: separator, omittingEmptySubsequences: false)
+                let leading = parts[0]
+                // Solo un decimal deja grupos que no son de 3 o empieza por 0 ("0.523").
+                if parts[1].count != 3 || leading.isEmpty || leading.count > 3 || leading.first == "0" {
+                    votes.insert(separator)
+                }
+            }
+        }
+        return votes.count == 1 ? votes.first : nil
+    }
+
     /// "8432", "8.432", "8 432", "5,23 km", "1,234.5", "78,5 kg" → número.
-    static func number(from text: String, locale: Locale) -> Double? {
+    ///
+    /// `batchDecimal`: el separador decimal que delata el resto de la lista
+    /// (`decimalSeparator(in:)`); manda sobre las conjeturas por idioma.
+    static func number(from text: String, locale: Locale, batchDecimal: Character? = nil) -> Double? {
         let allowed = Set("0123456789.,-")
         let kept = String(text.filter { allowed.contains($0) })
         guard kept.contains(where: \.isNumber) else { return nil }
@@ -56,9 +99,17 @@ public enum ShortcutsInputParser {
             // Con los dos, el último es el decimal: "1.234,5" o "1,234.5".
             decimalSeparator = dot > comma ? "." : ","
         case (.some, nil):
-            decimalSeparator = isGrouping(kept, separator: ".", locale: locale) ? nil : Character(".")
+            if let batchDecimal, kept.filter({ $0 == "." }).count == 1 {
+                decimalSeparator = batchDecimal == "." ? "." : nil
+            } else {
+                decimalSeparator = isGrouping(kept, separator: ".", locale: locale) ? nil : Character(".")
+            }
         case (nil, .some):
-            decimalSeparator = isGrouping(kept, separator: ",", locale: locale) ? nil : Character(",")
+            if let batchDecimal, kept.filter({ $0 == "," }).count == 1 {
+                decimalSeparator = batchDecimal == "," ? "," : nil
+            } else {
+                decimalSeparator = isGrouping(kept, separator: ",", locale: locale) ? nil : Character(",")
+            }
         }
 
         var normalized = ""
@@ -79,9 +130,16 @@ public enum ShortcutsInputParser {
     /// aparece una sola vez ("8.432" frente a "5,234"), si no es el decimal del idioma.
     private static func isGrouping(_ text: String, separator: Character, locale: Locale) -> Bool {
         let parts = text.split(separator: separator, omittingEmptySubsequences: false)
-        let leading = parts[0].filter(\.isNumber).count
+        let leadingDigits = parts[0].filter(\.isNumber)
         // Los miles van en grupos de 3 tras 1-3 cifras iniciales: "8.432", "12.345.678".
-        guard parts.count >= 2, (1...3).contains(leading), parts.dropFirst().allSatisfy({ $0.count == 3 }) else {
+        // Un número con miles nunca empieza por 0: "0.523" (muestra de kcal de Salud) es un
+        // decimal, no 523.
+        guard
+            parts.count >= 2,
+            (1...3).contains(leadingDigits.count),
+            leadingDigits.first != "0",
+            parts.dropFirst().allSatisfy({ $0.count == 3 })
+        else {
             return false
         }
         if parts.count > 2 { return true }

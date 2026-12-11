@@ -12,7 +12,7 @@ App personal de iOS para registrar entrenamientos de gimnasio, ver progreso y si
 
 - Fase 1 (fundación): estructura, modelo de datos, cálculo de calorías, contrato de Salud.
 - Integración real con HealthKit (`GymTracker/Health/HealthKitService.swift`): lectura de pasos, distancia, minutos de ejercicio, kcal activas/basales y peso; guardado de entrenos de fuerza.
-- Pestaña **Progreso**: periodo semanal, mensual o anual, calendario, métricas, mapa de músculos e historial (ver abajo).
+- Pestaña **Progreso**: periodo semanal, mensual o anual, calendario, métricas y mapa de músculos (ver abajo).
 - Pestaña **Entrenamiento**: lo que toca hoy según el plan, registro en vivo, plantillas (rutinas) y cierre con calorías y envío a Salud (ver abajo).
 - Pestaña **Ejercicios**: catálogo con filtro por músculo e historial y progresión de cada ejercicio.
 - Pestaña **Cardio**: sesiones apuntadas a mano (no van a Salud), ritmo caminando/corriendo, gráficas semanales, récords, comparación y VO2max (ver abajo).
@@ -77,13 +77,18 @@ Repite el bloque con estos tipos y unidades (la unidad se elige en *Buscar muest
 | Distancia andando + corriendo | km | Distancia (km) |
 | Energía activa | kcal | Calorías activas (kcal) |
 | Energía en reposo | kcal | Calorías en reposo (kcal) |
-| Minutos de ejercicio | min | Minutos de ejercicio |
 | Peso (opcional) | kg | Peso (kg); aquí *Más reciente primero*, *Límite* 1, *Fechas* = Fecha de inicio y *Fechas de fin* y *Orígenes* vacíos |
 | VO2 máx. (opcional; puede llamarse *Capacidad cardiorrespiratoria*) | mL/(kg·min) | VO2max (ml/kg/min); sin límite, *Fechas* = Fecha de inicio (obligatorio) y *Fechas de fin* y *Orígenes* vacíos |
 
 **Los días anteriores a esos 35** conservan lo que se importó antes, que con iPhone y reloj a la vez estaba inflado. Para corregirlos, ejecuta el atajo una vez con *el último año* en las búsquedas de pasos, distancia y calorías (tarda más: son muchas muestras) y vuelve después a *los últimos 35 días*. El primer día de la búsqueda puede venir a medias, así que la app solo lo rellena si aún no tenía dato.
 
-**Modo antiguo:** si en *Guardar* dejas *Orígenes* vacío, la app guarda la búsqueda tal cual (agrupada por día, con *Completar las que faltan*), sumando todos los orígenes como hacía antes.
+**Modo antiguo:** si en *Guardar* dejas *Orígenes* vacío, la app guarda la búsqueda tal cual (agrupada por día, con *Completar las que faltan*), sumando todos los orígenes. Con iPhone y Apple Watch a la vez, pasos, distancia y kcal activas salen hasta el doble que en Salud. La acción lo avisa en su resultado («AVISO: sin «Orígenes»…»).
+
+**Comprobar que no se duplica:** *Ajustes → Diagnóstico de Salud → Cómo llega cada dato* dice, para cada dato, cómo llegó la última vez (`HealthImportInfo` en `HealthBridge.json`): *Sin duplicados* (muestras sueltas con origen, con los orígenes en orden de prioridad) o *Sumado por Atajos* en naranja (modo antiguo). También enseña los tres primeros valores tal como los mandó Atajos, para ver su formato de número.
+
+**Números:** Atajos manda los valores como texto. «1.234» suelto es ambiguo (¿mil doscientos o uno coma dos?), así que `ShortcutsInputParser` mira toda la lista: si algún valor delata el separador decimal («0.5», «512.25», «1.234,5»), se usa para todos. Si nada lo delata, decide el idioma del iPhone. Antes, con el iPhone en español, unas kcal de «650.123» se guardaban como 650123.
+
+**Minutos de ejercicio** ya no se muestran en Progreso: puedes borrar ese bloque del atajo (si se queda, no molesta).
 
 ### Atajo 2: «GymTracker a Salud»
 
@@ -172,7 +177,7 @@ scripts/build-ipa.sh                         # genera build/GymTracker.ipa
 ```
 GymTracker/                    App iOS (solo interfaz e integración con el sistema)
   App/                         Punto de entrada, TabView, inyección de dependencias
-  Features/Stats/              Pestaña "Progreso": periodo, calendario, métricas, mapa muscular e historial
+  Features/Stats/              Pestaña "Progreso": periodo, calendario, métricas y mapa muscular
   Features/Workouts/           Pestañas "Entrenamiento" (registro, plan, plantillas) y "Ejercicios"
   Features/Settings/           Ajustes (engranaje): preferencias, copia, Salud, firma y versión
   Features/Cardio/             Pestaña "Cardio": sesiones manuales, tipos, gráficas y VO2max
@@ -241,10 +246,9 @@ Reglas:
 - **Periodo** (`StatsPeriod`): selector *Semanal* (lunes a domingo), *Mensual* (mes natural) y *Anual* (año natural, enero a diciembre). Las flechas del calendario van a periodos anteriores.
 - **Calendario** que se adapta al periodo: la semana día a día, el mes entero (`MonthGrid`) o los doce meses en miniatura (tocar uno abre su vista mensual). Lunes en la primera columna; un punto gris por día que pasa al color de marca si ese día empezó un entrenamiento terminado.
 - **Racha semanal** (`WeeklyStreak`): semanas seguidas (lunes a domingo) con al menos un entrenamiento terminado. La semana en curso no rompe la racha hasta que acaba; si aún no has entrenado, la app lo recuerda. También muestra la mejor racha.
-- **Métricas**: entrenos, tiempo de entreno, kcal activas, minutos de ejercicio, pasos, distancia y kcal basales, cada una con una minigráfica por día (o por mes en el año) y la diferencia frente al periodo anterior (`PeriodChange`). En el periodo en curso se comparan los mismos días (`StatsPeriod.comparableInterval`: el jueves, lunes a jueves frente a lunes a jueves de la semana pasada), no el periodo anterior entero. Sin datos de Salud en el periodo anterior no se muestra diferencia. Tocar una métrica abre su gráfica grande; tocar una barra muestra su valor.
+- **Métricas**: entrenos, tiempo de entreno, kcal activas, pasos, distancia y kcal basales, en tarjetas pequeñas de dos en dos con la diferencia frente al periodo anterior (`PeriodChange`). En el periodo en curso se comparan los mismos días (`StatsPeriod.comparableInterval`: el jueves, lunes a jueves frente a lunes a jueves de la semana pasada), no el periodo anterior entero. Sin datos de Salud en el periodo anterior no se muestra diferencia. Tocar una métrica abre su gráfica, con un mensaje de si ha aumentado, disminuido o se ha mantenido; tocar una barra muestra su valor.
 - **Músculos trabajados**: mapa del cuerpo de frente y de espaldas (`GymCore/BodyMap`, dibujo propio con trazados por músculo) con cada músculo entrenado en su color, y debajo las series efectivas por músculo con barras del mismo color (`MuscleSetStats`). Cuerpo completo y Cardio no tienen zona en el mapa.
-- **Entrenamientos**: los del periodo y *Ver todo* para el historial completo (búsqueda, comparar y borrar).
-- **Fuentes**: pasos, distancia, minutos de ejercicio y kcal activas/basales vienen de Salud (`HealthService.dailySummaries`). El **tiempo de entreno** sale de los entrenamientos guardados en la app, porque sin Apple Watch Salud apenas registra minutos de ejercicio.
+- **Fuentes**: pasos, distancia y kcal activas/basales vienen de Salud (`HealthService.dailySummaries`). El **tiempo de entreno** sale de los entrenamientos guardados en la app, porque sin Apple Watch Salud apenas registra minutos de ejercicio.
 - **Sin datos ≠ 0**: Salud devuelve ceros si no hay datos o si se denegó el permiso de lectura (no da error). Por eso un total de 0 se muestra como "Sin datos" y, si todo es 0, se indica cómo revisar los permisos. Las medias diarias dividen solo entre los días ya transcurridos del periodo.
 
 ### Calorías
@@ -291,7 +295,7 @@ Código en `GymTracker/Features/Workouts/` (`Logging/` registro en vivo, `Histor
 - **Series**: peso, repeticiones, esfuerzo (normal, calentamiento, fallo, dropset) y lado (ninguno, izquierda, derecha). Deslizar a la izquierda borra la serie. *Añadir serie* rellena con la serie de la misma posición la última vez que hiciste el ejercicio o, si no hay, copia la última de hoy (alternando lado en unilaterales). Bajo cada ejercicio se ve lo que hiciste la última vez.
 - **Plantillas** (`Templates/`): apartado en la pestaña con tarjetas para empezar con un toque, lista completa y editor (nombre, ejercicios en orden, series de cada uno con +/−). Al empezar con una plantilla, las series que faltan aparecen **rellenadas con el peso, las repeticiones, el esfuerzo y el lado de lo que hiciste en esa misma posición en la última sesión de la plantilla** (`WorkoutTemplate.lastSession` + `PlanMatching`, copiado en `ExercisePrefill`), no con la última vez que hiciste el ejercicio en cualquier entreno: el orden cambia el rendimiento. Sin vínculo guardado (historial anterior al esquema V5) cuenta como sesión de la plantilla un entreno sin plantilla que se llame igual. Los valores sugeridos se ven en gris hasta que los tocas, y un aviso arriba permite añadir sobrecarga progresiva (+1 rep, +1 kg o +2,5 kg a las series que no son de calentamiento; se recuerda). Un ejercicio añadido a mano durante el entreno empieza vacío y «Añadir serie» copia la última de hoy. Si la plantilla tiene más series que la última sesión, repite la última (`SetSuggestion.remaining`). **Descanso entre series**: el reloj junto al tiempo del entreno elige la duración (desactivado por defecto); cada ✓ empieza la cuenta atrás, que se ve bajo el tiempo y avisa con notificación local y vibración (`RestTimer`, lógica en `GymCore/RestCountdown`). Se guardan al marcarlas con ✓ y después se corrigen como cualquier serie: así una serie que no hiciste no ensucia el historial. Al terminar se avisa si quedan series sin marcar. Un entrenamiento terminado se puede *Guardar como plantilla* desde su detalle; *Repetir* también prevé las mismas series. Si un ejercicio de la plantilla se borró del catálogo, se vuelve a crear por nombre al empezar.
 - **Terminar**: ajusta inicio/fin, intensidad y peso corporal (de Salud si hay permiso, si no el último usado). Muestra las calorías activas estimadas, guarda en local y después llama a `HealthService.saveWorkout`. Si Salud falla, el entrenamiento queda guardado, se avisa y se puede reintentar desde su detalle.
-- **Historial de entrenamientos** (en Progreso): agrupado por mes, con búsqueda por nombre o ejercicio. Detalle con series, volumen, mejor serie y 1RM estimado por ejercicio; editar series, repetir el entrenamiento (mismos ejercicios y orden) y eliminar (no borra el registro de Salud).
+- **Historial de entrenamientos**: los 6 últimos al final de la pestaña Entrenamiento y *Ver todos* para el historial completo, agrupado por mes, con *Comparar entrenamientos* y búsqueda por nombre (del entreno o de un ejercicio) o por fecha («11 dic», «11/12», «diciembre», «viernes»; `WorkoutSearch`). Detalle con series, volumen, mejor serie y 1RM estimado por ejercicio; editar series, repetir el entrenamiento (mismos ejercicios y orden) y eliminar (no borra el registro de Salud).
 - **Lista de ejercicios** (segmento *Ejercicios*): botón *Crear ejercicio*, filtro por músculo, músculos bajo cada nombre y los ejercicios creados que aún no tienen sesiones (se pueden borrar deslizando).
 - **Historial por ejercicio**: músculos (toca para cambiarlos), récords, gráfica de progresión (peso máximo, 1RM estimado o volumen), comparación entre dos sesiones y lista de sesiones. *Editar* cambia nombre y músculos sin partir su historial.
 - **Comparar entrenamientos**: elige A y B; por defecto A es el anterior con más ejercicios en común. Diferencias de duración, calorías, volumen, series y repeticiones, y por ejercicio.
