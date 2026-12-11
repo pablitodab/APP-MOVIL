@@ -15,6 +15,7 @@ import Foundation
 /// - `-muscleSets`: Progreso desplazado hasta «Series por músculo».
 /// - `-openPlan`: abre el editor del plan.
 /// - `-weeklyPlan`: plan por días de la semana en vez de ciclo.
+/// - `-signingExpiresInHours N`: simula que la firma caduca dentro de N horas (aviso de Inicio).
 ///
 /// Salud usa también datos de ejemplo en memoria, así no aparece la petición de permisos.
 enum ScreenshotMode {
@@ -42,6 +43,13 @@ enum ScreenshotMode {
     static var opensPlan: Bool { isEnabled && arguments.contains("-openPlan") }
 
     static var usesWeeklyPlan: Bool { isEnabled && arguments.contains("-weeklyPlan") }
+
+    static var signingExpiresInHours: Double? {
+        guard isEnabled, let index = arguments.firstIndex(of: "-signingExpiresInHours"), arguments.indices.contains(index + 1) else {
+            return nil
+        }
+        return Double(arguments[index + 1])
+    }
 
     static var includesWorkoutInProgress: Bool { !arguments.contains("-noActiveWorkout") }
 }
