@@ -6,9 +6,7 @@ public enum StatsRange: String, CaseIterable, Identifiable, Sendable {
     case week
     /// Mes natural, una barra por día.
     case month
-    /// Últimas 26 semanas, una barra por semana.
-    case sixMonths
-    /// Últimos 12 meses, una barra por mes.
+    /// Año natural (enero a diciembre), una barra por mes.
     case year
 
     public var id: String { rawValue }
@@ -17,7 +15,6 @@ public enum StatsRange: String, CaseIterable, Identifiable, Sendable {
     public var bucketComponent: Calendar.Component {
         switch self {
         case .week, .month: return .day
-        case .sixMonths: return .weekOfYear
         case .year: return .month
         }
     }
@@ -57,6 +54,25 @@ public struct StatsPeriod: Equatable, Sendable {
         return GymCalendar.days(in: elapsed, calendar: calendar).count
     }
 
+    /// El periodo inmediatamente anterior del mismo rango.
+    public func previous(now: Date, calendar: Calendar) -> StatsPeriod? {
+        StatsPeriod(range: range, offset: offset - 1, now: now, calendar: calendar)
+    }
+
+    /// Tramo de `previous` comparable con lo transcurrido de este periodo.
+    ///
+    /// Un periodo pasado se compara entero con el anterior. El periodo en curso se compara con
+    /// los mismos días del anterior: el jueves, lunes a jueves frente a lunes a jueves de la semana
+    /// pasada (no frente a la semana entera, que siempre saldría peor). `nil` si este periodo aún
+    /// no ha empezado.
+    public func comparableInterval(of previous: StatsPeriod, now: Date, calendar: Calendar) -> DateInterval? {
+        guard let elapsed = elapsedInterval(now: now, calendar: calendar) else { return nil }
+        if elapsed.end >= interval.end { return previous.interval }
+        let days = elapsedDayCount(now: now, calendar: calendar)
+        guard let end = calendar.date(byAdding: .day, value: days, to: previous.interval.start) else { return nil }
+        return DateInterval(start: previous.interval.start, end: min(end, previous.interval.end))
+    }
+
     /// Índice de la barra que contiene `date`, o `nil` si está fuera del periodo.
     public func bucketIndex(for date: Date) -> Int? {
         guard date >= interval.start, date < interval.end else { return nil }
@@ -71,20 +87,9 @@ public struct StatsPeriod: Equatable, Sendable {
         case .month:
             guard let anchor = calendar.date(byAdding: .month, value: offset, to: now) else { return nil }
             return calendar.dateInterval(of: .month, for: anchor)
-        case .sixMonths:
-            guard
-                let anchor = calendar.date(byAdding: .weekOfYear, value: offset * 26, to: now),
-                let lastWeek = calendar.dateInterval(of: .weekOfYear, for: anchor),
-                let start = calendar.date(byAdding: .weekOfYear, value: -25, to: lastWeek.start)
-            else { return nil }
-            return DateInterval(start: start, end: lastWeek.end)
         case .year:
-            guard
-                let anchor = calendar.date(byAdding: .month, value: offset * 12, to: now),
-                let lastMonth = calendar.dateInterval(of: .month, for: anchor),
-                let start = calendar.date(byAdding: .month, value: -11, to: lastMonth.start)
-            else { return nil }
-            return DateInterval(start: start, end: lastMonth.end)
+            guard let anchor = calendar.date(byAdding: .year, value: offset, to: now) else { return nil }
+            return calendar.dateInterval(of: .year, for: anchor)
         }
     }
 

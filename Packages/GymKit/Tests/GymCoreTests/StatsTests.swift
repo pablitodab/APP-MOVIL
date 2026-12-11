@@ -37,19 +37,41 @@ final class StatsPeriodTests: XCTestCase {
         XCTAssertEqual(february.buckets.count, 28)
     }
 
-    func testSixMonthsIs26WeeksEndingThisWeek() throws {
-        let period = try XCTUnwrap(StatsPeriod(range: .sixMonths, now: try now(), calendar: calendar))
-        XCTAssertEqual(period.buckets.count, 26)
-        XCTAssertEqual(period.interval.end, try date(2025, 11, 17))
-        XCTAssertEqual(calendar.component(.weekday, from: period.interval.start), 2) // lunes
-        XCTAssertTrue(period.buckets.allSatisfy { $0.duration == 7 * 86_400 })
-    }
-
-    func testYearIs12MonthsEndingThisMonth() throws {
+    func testYearIsCalendarYearByMonth() throws {
         let period = try XCTUnwrap(StatsPeriod(range: .year, now: try now(), calendar: calendar))
         XCTAssertEqual(period.buckets.count, 12)
-        XCTAssertEqual(period.interval.start, try date(2024, 12, 1))
-        XCTAssertEqual(period.interval.end, try date(2025, 12, 1))
+        XCTAssertEqual(period.interval.start, try date(2025, 1, 1))
+        XCTAssertEqual(period.interval.end, try date(2026, 1, 1))
+
+        let previous = try XCTUnwrap(period.previous(now: try now(), calendar: calendar))
+        XCTAssertEqual(previous.interval.start, try date(2024, 1, 1))
+        XCTAssertEqual(previous.offset, -1)
+    }
+
+    func testCurrentWeekComparesWithSameDaysOfPreviousWeek() throws {
+        // Jueves: lunes a jueves frente a lunes a jueves de la semana pasada.
+        let period = try XCTUnwrap(StatsPeriod(range: .week, now: try now(), calendar: calendar))
+        let previous = try XCTUnwrap(period.previous(now: try now(), calendar: calendar))
+        let interval = try XCTUnwrap(period.comparableInterval(of: previous, now: try now(), calendar: calendar))
+        XCTAssertEqual(interval.start, try date(2025, 11, 3))
+        XCTAssertEqual(interval.end, try date(2025, 11, 7))
+    }
+
+    func testPastPeriodComparesWithWholePreviousPeriod() throws {
+        let period = try XCTUnwrap(StatsPeriod(range: .month, offset: -1, now: try now(), calendar: calendar))
+        let previous = try XCTUnwrap(period.previous(now: try now(), calendar: calendar))
+        let interval = try XCTUnwrap(period.comparableInterval(of: previous, now: try now(), calendar: calendar))
+        XCTAssertEqual(interval, previous.interval) // septiembre entero
+        XCTAssertEqual(interval.start, try date(2025, 9, 1))
+    }
+
+    func testComparableIntervalNeverPassesPreviousPeriod() throws {
+        // 31 de marzo: el tramo de febrero se corta en su último día.
+        let march31 = try date(2025, 3, 31, hour: 9)
+        let period = try XCTUnwrap(StatsPeriod(range: .month, now: march31, calendar: calendar))
+        let previous = try XCTUnwrap(period.previous(now: march31, calendar: calendar))
+        let interval = try XCTUnwrap(period.comparableInterval(of: previous, now: march31, calendar: calendar))
+        XCTAssertEqual(interval.end, try date(2025, 3, 1))
     }
 
     func testElapsedIntervalStopsAtEndOfToday() throws {
@@ -110,8 +132,8 @@ final class PeriodStatsTests: XCTestCase {
             HealthDaySummary(day: try date(2025, 11, 1), steps: 500),
         ]
         let stats = HealthPeriodStats(period: period, summaries: summaries, now: now, calendar: calendar)
-        XCTAssertEqual(stats.buckets[10].totals.steps, 3000) // octubre
-        XCTAssertEqual(stats.buckets[11].totals.steps, 500)  // noviembre
+        XCTAssertEqual(stats.buckets[9].totals.steps, 3000) // octubre
+        XCTAssertEqual(stats.buckets[10].totals.steps, 500) // noviembre
     }
 
     func testTrainingTimeGroupsByStartDay() throws {
@@ -139,5 +161,50 @@ final class PeriodStatsTests: XCTestCase {
     func testNegativeDurationCountsAsZero() {
         let start = Date(timeIntervalSince1970: 1_000_000)
         XCTAssertEqual(WorkoutSpan(start: start, end: start.addingTimeInterval(-60)).duration, 0)
+    }
+}
+
+final class PeriodChangeTests: XCTestCase {
+    private let calendar = GymCalendar.make(timeZone: TimeZone(identifier: "UTC")!)
+
+    private func date(_ y: Int, _ m: Int, _ d: Int, hour: Int = 0) throws -> Date {
+        try XCTUnwrap(calendar.date(from: DateComponents(year: y, month: m, day: d, hour: hour)))
+    }
+
+    func testRelativeChange() {
+        let change = PeriodChange(current: 112, previous: 100)
+        XCTAssertEqual(change.difference, 12)
+        XCTAssertEqual(change.relative ?? 0, 0.12, accuracy: 1e-9)
+        XCTAssertEqual(change.direction, .up)
+        XCTAssertEqual(PeriodChange(current: 3, previous: 5).direction, .down)
+        XCTAssertEqual(PeriodChange(current: 2, previous: 2).direction, .same)
+    }
+
+    func testNoPercentageWithoutPreviousValue() {
+        let change = PeriodChange(current: 4, previous: 0)
+        XCTAssertNil(change.relative)
+        XCTAssertEqual(change.difference, 4)
+    }
+
+    func testHealthSumUsesHalfOpenInterval() throws {
+        let summaries = [
+            HealthDaySummary(day: try date(2025, 11, 3), steps: 1000),
+            HealthDaySummary(day: try date(2025, 11, 6), steps: 2000),
+            HealthDaySummary(day: try date(2025, 11, 7), steps: 4000),
+        ]
+        let interval = DateInterval(start: try date(2025, 11, 3), end: try date(2025, 11, 7))
+        XCTAssertEqual(HealthTotals.sum(summaries, in: interval).steps, 3000)
+    }
+
+    func testTrainingTotalsCountWorkoutsByStart() throws {
+        let workouts = [
+            WorkoutSpan(start: try date(2025, 11, 3, hour: 18), end: try date(2025, 11, 3, hour: 19)),
+            WorkoutSpan(start: try date(2025, 11, 6, hour: 23), end: try date(2025, 11, 7, hour: 0).addingTimeInterval(1800)),
+            WorkoutSpan(start: try date(2025, 11, 7, hour: 9), end: try date(2025, 11, 7, hour: 10)),
+        ]
+        let interval = DateInterval(start: try date(2025, 11, 3), end: try date(2025, 11, 7))
+        let totals = TrainingTotals(workouts: workouts, in: interval)
+        XCTAssertEqual(totals.workoutCount, 2)
+        XCTAssertEqual(totals.totalSeconds, 3600 + 5400)
     }
 }
