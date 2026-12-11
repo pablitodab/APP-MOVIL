@@ -11,7 +11,6 @@ enum StatsMetric: String, CaseIterable, Identifiable {
     case workouts
     case trainingTime
     case activeEnergy
-    case exerciseMinutes
     case steps
     case distance
     case basalEnergy
@@ -24,7 +23,6 @@ enum StatsMetric: String, CaseIterable, Identifiable {
         case .trainingTime: return "Tiempo de entreno"
         case .steps: return "Pasos"
         case .distance: return "Distancia"
-        case .exerciseMinutes: return "Minutos de ejercicio"
         case .activeEnergy: return "Kcal activas"
         case .basalEnergy: return "Kcal basales"
         }
@@ -36,7 +34,6 @@ enum StatsMetric: String, CaseIterable, Identifiable {
         case .trainingTime: return "stopwatch.fill"
         case .steps: return "figure.walk"
         case .distance: return "map"
-        case .exerciseMinutes: return "figure.run"
         case .activeEnergy: return "flame.fill"
         case .basalEnergy: return "bed.double.fill"
         }
@@ -48,7 +45,6 @@ enum StatsMetric: String, CaseIterable, Identifiable {
         case .trainingTime: return .blue
         case .steps: return .green
         case .distance: return .teal
-        case .exerciseMinutes: return .mint
         case .activeEnergy: return .orange
         case .basalEnergy: return .purple
         }
@@ -59,7 +55,6 @@ enum StatsMetric: String, CaseIterable, Identifiable {
         switch self {
         case .steps: return .steps
         case .distance: return .distance
-        case .exerciseMinutes: return .exerciseMinutes
         case .activeEnergy: return .activeEnergy
         case .basalEnergy: return .basalEnergy
         case .workouts, .trainingTime: return nil
@@ -85,7 +80,7 @@ enum StatsMetric: String, CaseIterable, Identifiable {
             return StatsFormat.number(raw, calendar: calendar)
         case .distance:
             return StatsFormat.number(raw / 1000, fractionDigits: 1, calendar: calendar) + " km"
-        case .trainingTime, .exerciseMinutes:
+        case .trainingTime:
             return StatsFormat.duration(minutes: raw)
         case .activeEnergy, .basalEnergy:
             return StatsFormat.number(raw, calendar: calendar) + " kcal"
