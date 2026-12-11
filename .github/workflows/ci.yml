@@ -18,8 +18,9 @@ permissions:
 jobs:
   core-tests:
     name: GymCore tests (Linux)
-    # Añadir una etiqueta no cambia el código: no repetir los jobs obligatorios.
-    if: github.event.action != 'labeled'
+    # Añadir una etiqueta no cambia el código: no repetir los jobs obligatorios,
+    # salvo la de publicar el IPA, que necesita compilarlo.
+    if: github.event.action != 'labeled' || github.event.label.name == 'publicar-ipa'
     runs-on: ubuntu-latest
     container: swift:6.0
     timeout-minutes: 15
@@ -72,6 +73,40 @@ jobs:
           path: build/*.log
           if-no-files-found: ignore
           retention-days: 7
+
+  release:
+    # Los artefactos de Actions exigen iniciar sesión en GitHub, llegan en .zip y caducan
+    # a los 30 días. En el PR que reúne todo (el IPA conjunto), la etiqueta `publicar-ipa`
+    # publica además cada IPA como Release: enlace directo, sin cuenta y sin caducidad.
+    name: Publicar IPA en Releases
+    needs: ios
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'publicar-ipa')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GymTracker-ipa-${{ github.run_number }}
+          path: dist
+
+      - name: Crear la Release con el IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh release create "ipa-$BUILD" dist/GymTracker.ipa \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$HEAD_SHA" \
+            --latest \
+            --title "GymTracker build $BUILD" \
+            --notes "IPA para instalar con Sideloadly. Build $BUILD (se ve en Progreso > diagnóstico). PR #$PR, commit $HEAD_SHA."
 
   smoke:
     name: Prueba en simulador (bajo demanda)

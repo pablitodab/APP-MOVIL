@@ -20,7 +20,7 @@ App personal de iOS para registrar entrenamientos de gimnasio, ver progreso y si
 
 No hace falta un Mac: el `.ipa` se compila en GitHub Actions.
 
-1. **Descargar el IPA.** En GitHub, pestaña *Actions* → último run verde de *CI* → sección *Artifacts* → `GymTracker-ipa-N`. Descomprime el `.zip` y obtendrás `GymTracker.ipa`.
+1. **Descargar el IPA.** Descarga directa, sin cuenta de GitHub: <https://github.com/pablitodab/APP-MOVIL/releases/latest/download/GymTracker.ipa> (la última Release publicada). Los artefactos de *Actions* (`GymTracker-ipa-N`) también sirven, pero GitHub exige haber iniciado sesión para bajarlos, vienen en `.zip` y caducan a los 30 días. El PR que reúne todo lleva la etiqueta `publicar-ipa`: cada IPA que la CI compila en él se publica como Release `ipa-N` (N = build). Pon esa etiqueta solo en un PR a la vez.
 2. **Preparar Windows.** Instala [Sideloadly](https://sideloadly.io) y las versiones de iTunes e iCloud *descargadas de la web de Apple* (no las de Microsoft Store; Sideloadly lo indica en su web).
 3. **Preparar el iPhone.** Conéctalo por cable y confía en el ordenador. En iOS 16 o superior activa *Ajustes → Privacidad y seguridad → Modo de desarrollador* (pide reiniciar).
 4. **Instalar.** En Sideloadly arrastra `GymTracker.ipa`, escribe tu Apple ID y pulsa *Start*.
