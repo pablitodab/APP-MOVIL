@@ -44,6 +44,9 @@ public struct GymBackup: Codable, Equatable, Sendable {
     public var exercisePrefills: [ExercisePrefillRecord]
     public var trainingPlans: [TrainingPlanRecord]
     public var overloadBumps: [OverloadBumpRecord]
+    /// Tipo de los ejercicios que no son de repeticiones y peso (esquema V8). Una copia
+    /// anterior no lo tiene: todos sus ejercicios son de repeticiones y peso.
+    public var exerciseKinds: [ExerciseKindRecord]
     /// Datos recibidos de Salud con Atajos (`HealthBridge.json`). `nil` si no se incluyeron.
     public var healthBridge: HealthBridgeState?
 
@@ -63,6 +66,7 @@ public struct GymBackup: Codable, Equatable, Sendable {
         exercisePrefills: [ExercisePrefillRecord] = [],
         trainingPlans: [TrainingPlanRecord] = [],
         overloadBumps: [OverloadBumpRecord] = [],
+        exerciseKinds: [ExerciseKindRecord] = [],
         healthBridge: HealthBridgeState? = nil
     ) {
         self.format = Self.formatName
@@ -82,6 +86,7 @@ public struct GymBackup: Codable, Equatable, Sendable {
         self.exercisePrefills = exercisePrefills
         self.trainingPlans = trainingPlans
         self.overloadBumps = overloadBumps
+        self.exerciseKinds = exerciseKinds
         self.healthBridge = healthBridge
     }
 
@@ -89,7 +94,7 @@ public struct GymBackup: Codable, Equatable, Sendable {
         case format, formatVersion, schemaVersion, exportedAt, appVersion
         case exerciseDefinitions, exerciseMuscles, workouts, templates, exerciseSetTargets
         case cardioActivities, cardioSessions, vo2MaxReadings, workoutTemplateUses
-        case exercisePrefills, trainingPlans, overloadBumps, healthBridge
+        case exercisePrefills, trainingPlans, overloadBumps, exerciseKinds, healthBridge
     }
 
     // Tolerante con listas ausentes: una copia de una versión anterior (sin las listas que
@@ -113,6 +118,7 @@ public struct GymBackup: Codable, Equatable, Sendable {
         exercisePrefills = try c.decodeIfPresent([ExercisePrefillRecord].self, forKey: .exercisePrefills) ?? []
         trainingPlans = try c.decodeIfPresent([TrainingPlanRecord].self, forKey: .trainingPlans) ?? []
         overloadBumps = try c.decodeIfPresent([OverloadBumpRecord].self, forKey: .overloadBumps) ?? []
+        exerciseKinds = try c.decodeIfPresent([ExerciseKindRecord].self, forKey: .exerciseKinds) ?? []
         healthBridge = try c.decodeIfPresent(HealthBridgeState.self, forKey: .healthBridge)
     }
 }
@@ -398,6 +404,17 @@ extension GymBackup {
             self.amountKg = amountKg
         }
     }
+
+    /// `ExerciseKindSetting` (V8). `kindRaw` es `ExerciseKind.rawValue`.
+    public struct ExerciseKindRecord: Codable, Equatable, Sendable {
+        public var definitionID: UUID
+        public var kindRaw: String
+
+        public init(definitionID: UUID, kindRaw: String) {
+            self.definitionID = definitionID
+            self.kindRaw = kindRaw
+        }
+    }
 }
 
 // MARK: - Resumen
@@ -488,6 +505,7 @@ extension GymBackup {
         _ = try Self.uniqueIDs(exercisePrefills.map(\.workoutExerciseID), kind: "valores sugeridos")
         _ = try Self.uniqueIDs(trainingPlans.map(\.id), kind: "planes")
         _ = try Self.uniqueIDs(overloadBumps.map(\.workoutExerciseID), kind: "subidas sorpresa")
+        _ = try Self.uniqueIDs(exerciseKinds.map(\.definitionID), kind: "tipos de ejercicio")
 
         // Solo las relaciones de SwiftData necesitan el otro registro. Los modelos enlazados
         // por id (plantillas, músculos, plan...) ya toleran que el otro no exista.
