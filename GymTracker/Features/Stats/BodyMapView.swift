@@ -1,7 +1,8 @@
 import SwiftUI
 import GymCore
 
-/// Silueta de frente y de espaldas con los músculos entrenados en su color.
+/// Silueta anatómica de frente y de espaldas. Cada músculo se pinta con el color de su grupo si
+/// el grupo tiene series en el periodo.
 struct BodyMapView: View {
     /// Músculos con series en el periodo. Los demás se ven en gris.
     let trained: Set<MuscleGroup>
@@ -19,7 +20,7 @@ struct BodyMapView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 260)
+        .frame(height: 300)
         .accessibilityElement()
         .accessibilityLabel(accessibilityLabel)
     }
@@ -42,14 +43,15 @@ private struct BodyFigure: View {
 
             for region in BodyMap.regions(for: side) {
                 let path = Path(region.commands).applying(transform)
-                guard let muscle = region.muscle else {
+                guard region.muscle != nil else {
                     context.fill(path, with: .color(Self.silhouette))
                     continue
                 }
-                let fill = trained.contains(muscle) ? muscle.mapColor : Self.idleMuscle
+                // Cada músculo anatómico se pinta con el color de su grupo; sin grupo, siempre gris.
+                let fill = region.group.flatMap { trained.contains($0) ? $0.mapColor : nil } ?? Self.idleMuscle
                 context.fill(path, with: .color(fill))
                 // Línea del color de la tarjeta entre músculos vecinos.
-                context.stroke(path, with: .color(Theme.cardBackground), lineWidth: max(1, 1.3 * scale))
+                context.stroke(path, with: .color(Theme.cardBackground), style: StrokeStyle(lineWidth: max(0.75, 1.2 * scale), lineJoin: .round))
             }
         }
     }
