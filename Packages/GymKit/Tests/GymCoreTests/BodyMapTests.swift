@@ -39,9 +39,31 @@ final class BodyMapTests: XCTestCase {
         let firstMuscle = try? XCTUnwrap(front.firstIndex { $0.muscle != nil })
         XCTAssertTrue(front[..<(firstMuscle ?? 0)].allSatisfy { $0.muscle == nil })
         XCTAssertTrue(front[(firstMuscle ?? 0)...].allSatisfy { $0.muscle != nil })
-        XCTAssertEqual(front.filter { $0.muscle == .chest }.count, 2)
-        XCTAssertTrue(BodyMap.regions(for: .back).contains { $0.muscle == .hamstrings })
-        XCTAssertFalse(front.contains { $0.muscle == .hamstrings })
+        XCTAssertEqual(front.filter { $0.muscle == .upperChest }.count, 2)
+        XCTAssertTrue(BodyMap.regions(for: .back).contains { $0.group == .hamstrings })
+        XCTAssertFalse(front.contains { $0.group == .hamstrings })
+    }
+
+    func testEveryAnatomicalMuscleIsDrawn() {
+        let drawn = Set(BodyMap.shapes.compactMap(\.muscle))
+        XCTAssertEqual(drawn, Set(BodyMap.Muscle.allCases))
+    }
+
+    func testMusclesAreSplitFinerThanGroups() {
+        func muscles(of group: MuscleGroup) -> Set<BodyMap.Muscle> {
+            Set(BodyMap.Muscle.allCases.filter { $0.group == group })
+        }
+        XCTAssertEqual(muscles(of: .shoulders), [.anteriorDeltoid, .lateralDeltoid, .posteriorDeltoid])
+        XCTAssertEqual(muscles(of: .chest), [.upperChest, .lowerChest])
+        XCTAssertTrue(muscles(of: .quadriceps).isSuperset(of: [.rectusFemoris, .vastusLateralis, .vastusMedialis]))
+        XCTAssertTrue(muscles(of: .back).contains(.latissimus))
+        XCTAssertNil(BodyMap.Muscle.tibialisAnterior.group)
+        XCTAssertNil(BodyMap.Muscle.sternocleidomastoid.group)
+    }
+
+    func testDisplayNamesAreUnique() {
+        let names = BodyMap.Muscle.allCases.map(\.displayName)
+        XCTAssertEqual(Set(names).count, names.count)
     }
 
     func testParserRejectsUnknownCommands() {
