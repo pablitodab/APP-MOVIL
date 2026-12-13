@@ -54,11 +54,14 @@ final class BodyMapTests: XCTestCase {
             Set(BodyMap.Muscle.allCases.filter { $0.group == group })
         }
         XCTAssertEqual(muscles(of: .shoulders), [.anteriorDeltoid, .lateralDeltoid, .posteriorDeltoid])
-        XCTAssertEqual(muscles(of: .chest), [.upperChest, .lowerChest])
+        XCTAssertEqual(muscles(of: .chest), [.upperChest, .lowerChest, .pectoralAbdominal])
+        XCTAssertEqual(muscles(of: .trapezius), [.upperTrapezius, .middleTrapezius, .lowerTrapezius])
+        XCTAssertTrue(muscles(of: .back).isSuperset(of: [.rhomboids, .teresMinor, .teresMajor]))
         XCTAssertTrue(muscles(of: .quadriceps).isSuperset(of: [.rectusFemoris, .vastusLateralis, .vastusMedialis]))
         XCTAssertTrue(muscles(of: .back).contains(.latissimus))
         XCTAssertNil(BodyMap.Muscle.tibialisAnterior.group)
         XCTAssertNil(BodyMap.Muscle.sternocleidomastoid.group)
+        XCTAssertNil(BodyMap.Muscle.peroneusLongus.group)
     }
 
     func testDisplayNamesAreUnique() {

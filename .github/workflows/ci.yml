@@ -162,6 +162,42 @@ jobs:
       - name: Abrir la app en el simulador
         run: scripts/smoke-ios.sh
 
+      - name: TEMPORAL miniatura light-4b-series-musculo (anotaciones)
+        if: always()
+        run: |
+          cd build/smoke
+          [ -f "light-4b-series-musculo.png" ] || exit 0
+          for spec in "640 40" "560 35" "480 30" "400 25"; do
+            set -- $spec
+            sips -Z "$1" -s format jpeg -s formatOptions "$2" "light-4b-series-musculo.png" --out /tmp/light-4b-series-musculo.jpg >/dev/null
+            base64 -i /tmp/light-4b-series-musculo.jpg | tr -d '\n' > /tmp/light-4b-series-musculo.b64
+            [ "$(wc -c < /tmp/light-4b-series-musculo.b64)" -le 39000 ] && break
+          done
+          split -b 3900 /tmp/light-4b-series-musculo.b64 /tmp/light-4b-series-musculo.part.
+          i=0
+          for part in /tmp/light-4b-series-musculo.part.*; do
+            echo "::notice title=light-4b-series-musculo#$i::$(cat "$part")"
+            i=$((i+1))
+          done
+
+      - name: TEMPORAL miniatura dark-4b-series-musculo (anotaciones)
+        if: always()
+        run: |
+          cd build/smoke
+          [ -f "dark-4b-series-musculo.png" ] || exit 0
+          for spec in "640 40" "560 35" "480 30" "400 25"; do
+            set -- $spec
+            sips -Z "$1" -s format jpeg -s formatOptions "$2" "dark-4b-series-musculo.png" --out /tmp/dark-4b-series-musculo.jpg >/dev/null
+            base64 -i /tmp/dark-4b-series-musculo.jpg | tr -d '\n' > /tmp/dark-4b-series-musculo.b64
+            [ "$(wc -c < /tmp/dark-4b-series-musculo.b64)" -le 39000 ] && break
+          done
+          split -b 3900 /tmp/dark-4b-series-musculo.b64 /tmp/dark-4b-series-musculo.part.
+          i=0
+          for part in /tmp/dark-4b-series-musculo.part.*; do
+            echo "::notice title=dark-4b-series-musculo#$i::$(cat "$part")"
+            i=$((i+1))
+          done
+
       - name: Subir captura y logs
         if: always()
         uses: actions/upload-artifact@v4

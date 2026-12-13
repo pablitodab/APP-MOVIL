@@ -78,25 +78,37 @@ public enum BodyMap {
     /// o a ninguno (`nil`): esos se ven siempre en gris porque ningún grupo de la app los entrena.
     public enum Muscle: String, CaseIterable, Identifiable, Sendable {
         case sternocleidomastoid
+        case sternohyoid
+        case splenius
         case upperTrapezius
         case middleTrapezius
+        case lowerTrapezius
         case anteriorDeltoid
         case lateralDeltoid
         case posteriorDeltoid
         case upperChest
         case lowerChest
+        case pectoralAbdominal
         case serratus
         case obliques
         case rectusAbdominis
-        case biceps
+        case bicepsLong
+        case bicepsShort
         case brachialis
         case tricepsLong
         case tricepsLateral
         case tricepsMedial
+        case anconeus
         case brachioradialis
-        case forearmFlexors
-        case forearmExtensors
+        case pronatorTeres
+        case flexorCarpiRadialis
+        case flexorCarpiUlnaris
+        case extensorCarpiRadialis
+        case extensorDigitorum
+        case extensorCarpiUlnaris
+        case rhomboids
         case infraspinatus
+        case teresMinor
         case teresMajor
         case latissimus
         case erectorSpinae
@@ -107,14 +119,18 @@ public enum BodyMap {
         case vastusLateralis
         case vastusMedialis
         case sartorius
+        case pectineus
         case adductorLongus
         case gracilis
         case adductorMagnus
         case bicepsFemoris
         case semitendinosus
+        case semimembranosus
         case gastrocnemius
         case soleus
         case tibialisAnterior
+        case extensorDigitorumLongus
+        case peroneusLongus
         case iliotibialBand
 
         public var id: String { rawValue }
@@ -122,25 +138,37 @@ public enum BodyMap {
         public var displayName: String {
             switch self {
             case .sternocleidomastoid: return "Esternocleidomastoideo"
+            case .sternohyoid: return "Esternohioideo"
+            case .splenius: return "Esplenio"
             case .upperTrapezius: return "Trapecio superior"
-            case .middleTrapezius: return "Trapecio medio e inferior"
+            case .middleTrapezius: return "Trapecio medio"
+            case .lowerTrapezius: return "Trapecio inferior"
             case .anteriorDeltoid: return "Deltoides anterior"
             case .lateralDeltoid: return "Deltoides lateral"
             case .posteriorDeltoid: return "Deltoides posterior"
             case .upperChest: return "Pectoral superior"
-            case .lowerChest: return "Pectoral inferior"
+            case .lowerChest: return "Pectoral medio"
+            case .pectoralAbdominal: return "Pectoral inferior"
             case .serratus: return "Serrato anterior"
             case .obliques: return "Oblicuos"
             case .rectusAbdominis: return "Recto abdominal"
-            case .biceps: return "Bíceps"
+            case .bicepsLong: return "Bíceps (cabeza larga)"
+            case .bicepsShort: return "Bíceps (cabeza corta)"
             case .brachialis: return "Braquial"
             case .tricepsLong: return "Tríceps (cabeza larga)"
             case .tricepsLateral: return "Tríceps (cabeza lateral)"
             case .tricepsMedial: return "Tríceps (cabeza medial)"
+            case .anconeus: return "Ancóneo"
             case .brachioradialis: return "Braquiorradial"
-            case .forearmFlexors: return "Flexores del antebrazo"
-            case .forearmExtensors: return "Extensores del antebrazo"
+            case .pronatorTeres: return "Pronador redondo"
+            case .flexorCarpiRadialis: return "Flexor radial del carpo"
+            case .flexorCarpiUlnaris: return "Flexor cubital del carpo"
+            case .extensorCarpiRadialis: return "Extensor radial del carpo"
+            case .extensorDigitorum: return "Extensor de los dedos"
+            case .extensorCarpiUlnaris: return "Extensor cubital del carpo"
+            case .rhomboids: return "Romboides"
             case .infraspinatus: return "Infraespinoso"
+            case .teresMinor: return "Redondo menor"
             case .teresMajor: return "Redondo mayor"
             case .latissimus: return "Dorsal ancho"
             case .erectorSpinae: return "Erectores (lumbares)"
@@ -151,14 +179,18 @@ public enum BodyMap {
             case .vastusLateralis: return "Vasto lateral"
             case .vastusMedialis: return "Vasto medial"
             case .sartorius: return "Sartorio"
+            case .pectineus: return "Pectíneo"
             case .adductorLongus: return "Aductor largo"
             case .gracilis: return "Grácil"
             case .adductorMagnus: return "Aductor mayor"
             case .bicepsFemoris: return "Bíceps femoral"
             case .semitendinosus: return "Semitendinoso"
+            case .semimembranosus: return "Semimembranoso"
             case .gastrocnemius: return "Gemelos"
             case .soleus: return "Sóleo"
             case .tibialisAnterior: return "Tibial anterior"
+            case .extensorDigitorumLongus: return "Extensor largo de los dedos"
+            case .peroneusLongus: return "Peroneo largo"
             case .iliotibialBand: return "Cintilla iliotibial"
             }
         }
@@ -166,21 +198,21 @@ public enum BodyMap {
         /// Grupo de la app con el que se pinta. `nil` = siempre en gris.
         public var group: MuscleGroup? {
             switch self {
-            case .sternocleidomastoid, .tibialisAnterior, .iliotibialBand: return nil
-            case .upperTrapezius, .middleTrapezius: return .trapezius
+            case .sternocleidomastoid, .sternohyoid, .splenius, .tibialisAnterior, .extensorDigitorumLongus, .peroneusLongus, .iliotibialBand: return nil
+            case .upperTrapezius, .middleTrapezius, .lowerTrapezius: return .trapezius
             case .anteriorDeltoid, .lateralDeltoid, .posteriorDeltoid: return .shoulders
-            case .upperChest, .lowerChest: return .chest
+            case .upperChest, .lowerChest, .pectoralAbdominal: return .chest
             case .serratus, .obliques, .rectusAbdominis: return .abs
-            case .biceps, .brachialis: return .biceps
-            case .tricepsLong, .tricepsLateral, .tricepsMedial: return .triceps
-            case .brachioradialis, .forearmFlexors, .forearmExtensors: return .forearms
-            case .infraspinatus, .teresMajor, .latissimus: return .back
+            case .bicepsLong, .bicepsShort, .brachialis: return .biceps
+            case .tricepsLong, .tricepsLateral, .tricepsMedial, .anconeus: return .triceps
+            case .brachioradialis, .pronatorTeres, .flexorCarpiRadialis, .flexorCarpiUlnaris, .extensorCarpiRadialis, .extensorDigitorum, .extensorCarpiUlnaris: return .forearms
+            case .rhomboids, .infraspinatus, .teresMinor, .teresMajor, .latissimus: return .back
             case .erectorSpinae: return .lowerBack
             case .gluteusMedius, .tensorFasciaeLatae: return .abductors
             case .gluteusMaximus: return .glutes
             case .rectusFemoris, .vastusLateralis, .vastusMedialis, .sartorius: return .quadriceps
-            case .adductorLongus, .gracilis, .adductorMagnus: return .adductors
-            case .bicepsFemoris, .semitendinosus: return .hamstrings
+            case .pectineus, .adductorLongus, .gracilis, .adductorMagnus: return .adductors
+            case .bicepsFemoris, .semitendinosus, .semimembranosus: return .hamstrings
             case .gastrocnemius, .soleus: return .calves
             }
         }
@@ -201,11 +233,13 @@ public enum BodyMap {
     /// Músculos de la vista front, en orden de dibujo. Todos se definen en la mitad izquierda y se reflejan.
     private static let frontMuscles: [(muscle: Muscle, path: String)] = [
         (.sternocleidomastoid, "M90,46 L93,46 C94,56 96,65 97,72 L96,78 L93,78 C93,68 92,57 90,46 Z"),
+        (.sternohyoid, "M97.5,54 L100,54 L100,76 L98.5,76 Z"),
         (.upperTrapezius, "M88,51 C86,63 78,71 64,77 L96,79 C93,70 91,62 89,52 Z"),
         (.anteriorDeltoid, "M66,78 C61,78 55,79 50,81 C46,92 44,108 45,124 C52,116 57,106 60,97 C62,90 64,84 66,78 Z"),
         (.lateralDeltoid, "M50,81 C44,83 40,88 38,94 C36,103 38,115 45,124 C44,108 46,92 50,81 Z"),
         (.upperChest, "M67,80 L99,80 L99,93 C87,92 73,95 61,100 C63,92 65,86 67,80 Z"),
-        (.lowerChest, "M61,100 C73,95 87,92 99,93 L99,116 C88,121 72,120 63,111 C60,108 59,105 60,102 Z"),
+        (.lowerChest, "M61,100 C73,95 87,92 99,93 L99,107 C88,110 74,110 62,107 C61,105 60,103 61,100 Z"),
+        (.pectoralAbdominal, "M62,107 C74,110 88,110 99,107 L99,116 C88,121 72,120 63,111 Z"),
         (.serratus, "M62,113 C65,116 70,119 75,120 L73,125 C69,124 65,121 63,119 Z"),
         (.serratus, "M63,121 C66,125 70,127 74,128 L72,133 C68,132 65,130 64,127 Z"),
         (.serratus, "M64,130 C67,133 70,136 73,136 L71,141 C68,140 66,138 65,136 Z"),
@@ -214,45 +248,61 @@ public enum BodyMap {
         (.rectusAbdominis, "M99,138 L99,154 L86,155 C86,149 86,144 87,139 Z"),
         (.rectusAbdominis, "M99,156 L99,172 L87,173 C86,167 86,162 86,157 Z"),
         (.rectusAbdominis, "M99,175 L99,211 C95,211 92,206 90,200 C89,191 88,183 88,176 Z"),
-        (.biceps, "M46,129 C50,123 54,115 57,110 C59,112 61,115 62,118 C61,134 59,148 55,161 C50,164 45,164 41,160 C41,149 43,138 46,129 Z"),
+        (.bicepsLong, "M46,129 C50,123 53,117 55,113 C52,130 50,148 49,163 C46,163 43,162 41,160 C41,149 43,138 46,129 Z"),
+        (.bicepsShort, "M55,113 C56,111 56.5,110 57,110 C59,112 61,115 62,118 C61,134 59,148 55,161 C53,162 51,163 49,163 C50,148 52,130 55,113 Z"),
         (.brachialis, "M38,113 C40,121 43,126 46,130 C43,140 41,151 41,160 L32,162 C32,147 34,128 38,113 Z"),
         (.brachioradialis, "M33,164 C38,164 42,166 44,168 C40,182 35,203 30,225 L26,225 C24,210 24,191 27,178 C29,171 31,166 33,164 Z"),
-        (.forearmFlexors, "M45,168 C49,167 53,166 55,167 C55,184 46,206 37,225 L31,225 C36,203 41,184 45,168 Z"),
+        (.flexorCarpiRadialis, "M44.5,169 L50,167 C47,185 40,206 33.5,225 L30.5,225 C35,203 40,182 44.5,169 Z"),
+        (.flexorCarpiUlnaris, "M50,167 C52,166.5 54,166.5 55,167 C55,184 46,206 37,225 L33.5,225 C40,206 47,185 50,167 Z"),
+        (.pronatorTeres, "M45,169 C49,168 52,168 55,168 C52,176 46,184 40,190 C41,184 43,176 45,169 Z"),
         (.tensorFasciaeLatae, "M70,186 C66,196 62,210 61,224 C61,232 62,238 64,242 C67,226 70,206 71,190 Z"),
         (.vastusLateralis, "M64,242 C66,236 68,226 70,214 C70,232 71,250 72,264 C75,286 79,306 82,318 C80,324 77,328 73,328 C66,306 60,272 61,250 C62,247 63,244 64,242 Z"),
         (.rectusFemoris, "M74,202 C78,222 85,250 87,276 C88,292 86,306 82,318 C79,306 75,286 72,264 C69,244 70,220 74,202 Z"),
         (.vastusMedialis, "M89,284 C92,294 94,308 94,322 C92,329 88,331 84,328 C83,324 83,321 83,318 C86,308 88,296 89,284 Z"),
         (.sartorius, "M71,188 C73,190 75,192 76,194 C80,215 88,248 94,276 C97,292 98,312 97,330 L94,330 C94,312 93,296 90,280 C84,252 77,220 72,196 C71,193 71,190 71,188 Z"),
         (.adductorLongus, "M78,202 C86,208 93,214 99,222 L99,234 C98,248 96,262 93,272 C88,250 83,224 78,202 Z"),
+        (.pectineus, "M78,202 C82,205 86,208 90,212 C90,222 89,232 88,240 C85,227 81,214 78,202 Z"),
         (.gracilis, "M99,236 C99,256 98,280 97,300 L96,300 C95,290 95,282 94,276 C96,264 98,250 99,236 Z"),
-        (.tibialisAnterior, "M73,338 C78,338 82,340 85,344 C85,362 85,384 87,402 L84,402 C80,386 76,368 74,352 C73,346 73,342 73,338 Z"),
-        (.soleus, "M70,338 C67,350 67,364 70,376 C72,386 76,396 80,404 L82,404 C78,390 74,372 73,354 C72,348 71,343 70,338 Z"),
+        (.tibialisAnterior, "M75,339 C79,339 82,341 85,344 C85,362 85,384 87,402 L84.5,402 C81,386 78,368 76,352 C75.5,347 75.2,343 75,339 Z"),
+        (.extensorDigitorumLongus, "M72,338 C73,338 74,338.5 75,339 C75.5,356 78.5,380 82.5,404 L80.5,404 C77,384 74,362 72.6,348 C72.3,344 72.1,341 72,338 Z"),
+        (.peroneusLongus, "M70,336 C67.5,348 67,358 68,366 L72.3,366 C71.8,355 71.2,345 70,336 Z"),
+        (.soleus, "M68,368 L72.5,368 C73.8,380 76.5,392 80,404 L78,404 C73,392 69.5,380 68,368 Z"),
         (.gastrocnemius, "M89,338 C95,341 100,350 100,362 C100,372 97,380 93,386 C90,374 88,360 88,348 C88,344 88,341 89,338 Z"),
+        (.peroneusLongus, "M70,336 C67.5,348 67,360 68.5,372 C70,382 73,393 77,404 L79,404 C76,392 73.5,380 72.5,368 C71.5,356 71.5,346 70,336 Z"),
         (.soleus, "M93,388 C96,381 98,374 98,368 C99,382 97,395 94,404 L91,404 C91,398 92,393 93,388 Z"),
     ]
 
     /// Músculos de la vista back, en orden de dibujo. Todos se definen en la mitad izquierda y se reflejan.
     private static let backMuscles: [(muscle: Muscle, path: String)] = [
-        (.upperTrapezius, "M100,46 L92,50 C90,62 82,71 64,77 C72,82 80,85 88,86 C92,85 96,83 100,83 Z"),
-        (.middleTrapezius, "M100,85 C96,85 92,86 88,87 C82,86 76,85 67,81 C75,88 81,96 86,105 C90,116 95,133 100,150 Z"),
+        (.splenius, "M90,44 L100,44 L100,54 L93,57 C92,52 91,48 90,44 Z"),
+        (.upperTrapezius, "M100,54 L93,57 C90,64 82,71 64,77 C72,83 80,86 88,88 C92,86 96,84 100,84 Z"),
+        (.middleTrapezius, "M100,86 C96,86 92,88 88,89 C82,88 76,86 67,82 C75,90 81,99 86,110 C91,111 96,112 100,113 Z"),
+        (.lowerTrapezius, "M86,110 C91,111 96,112 100,113 L100,164 C95,144 90,124 86,110 Z"),
         (.lateralDeltoid, "M50,81 C44,83 40,88 38,94 C36,103 38,115 45,124 C44,108 46,92 50,81 Z"),
         (.posteriorDeltoid, "M66,78 C61,78 55,79 50,81 C46,92 44,108 45,124 C52,116 57,106 60,97 C62,90 64,84 66,78 Z"),
-        (.infraspinatus, "M68,85 C75,86 82,90 85,97 C87,103 86,110 82,114 C75,114 68,110 62,106 C63,98 65,91 68,85 Z"),
-        (.teresMajor, "M62,107 C69,112 76,115 82,116 C78,120 71,124 63,125 C61,119 61,113 62,107 Z"),
+        (.infraspinatus, "M68,85 C75,86 82,90 85,97 C87,103 86,108 83,111 C76,111 69,107 62,103 C63,96 65,90 68,85 Z"),
+        (.teresMinor, "M62,104 C69,108 76,112 83,112 C84,113 83.5,115 82.5,116 C76,116 69,113 62,109 Z"),
+        (.teresMajor, "M62,110 C69,114 76,117 82.5,117.5 C78,121 71,125 63,126 C61,120 61,115 62,110 Z"),
         (.latissimus, "M63,126 C71,126 78,121 83,116 C89,120 94,131 99,148 L99,161 C92,170 82,178 73,185 C70,173 69,160 68,150 C66,141 64,133 63,126 Z"),
+        (.rhomboids, "M85.5,98 C86.5,103 86.5,107 86,110 C88,116 89.8,122 91,128 C88.5,127 86,125.5 84,124 C83.2,121.5 82.8,119.5 82.5,117.5 C83.5,115.5 84,113 83,111 C84.5,107 85.5,103 85.5,98 Z"),
         (.erectorSpinae, "M99,151 L99,193 C95,195 91,195 87,193 C85,181 85,170 87,160 C91,157 95,155 99,151 Z"),
         (.obliques, "M69,165 C70,173 71,181 72,188 L86,192 C85,188 84,185 82,180 C79,182 76,184 73,186 C71,179 70,171 69,165 Z"),
         (.tricepsLateral, "M38,113 C40,121 43,126 46,130 C47,141 46,151 44,156 C39,154 35,150 33,143 C33,132 35,122 38,113 Z"),
         (.tricepsLong, "M46,130 C50,123 54,115 57,110 C59,112 61,115 62,118 C62,132 59,145 55,156 C51,158 47,158 45,156 C47,149 48,139 46,130 Z"),
         (.tricepsMedial, "M33,145 C36,151 40,155 45,158 C49,160 53,160 55,158 L54,163 C47,164 39,164 32,162 C32,156 32,151 33,145 Z"),
-        (.forearmExtensors, "M33,164 C38,164 42,166 44,168 C40,182 35,203 30,225 L26,225 C24,210 24,191 27,178 C29,171 31,166 33,164 Z"),
-        (.forearmFlexors, "M45,168 C49,167 53,166 55,167 C55,184 46,206 37,225 L31,225 C36,203 41,184 45,168 Z"),
+        (.brachioradialis, "M33,164 C35,164 37,164.5 38.5,165 C35,182 31,203 28,225 L26,225 C24,210 24,191 27,178 C29,171 31,166 33,164 Z"),
+        (.extensorCarpiRadialis, "M38.5,165 C40.5,166 42.5,167 44,168 C40,182 35,203 30,225 L28,225 C31,203 35,182 38.5,165 Z"),
+        (.extensorDigitorum, "M44.5,169 L50,167 C47,185 40,206 33.5,225 L30.5,225 C35,203 40,182 44.5,169 Z"),
+        (.extensorCarpiUlnaris, "M50,167 C52,166.5 54,166.5 55,167 C55,184 46,206 37,225 L33.5,225 C40,206 47,185 50,167 Z"),
+        (.anconeus, "M49,167 C51.5,166.5 53.5,166.5 55,167 C54,172 52,177 49.5,181 C49,176 49,171 49,167 Z"),
         (.gluteusMedius, "M72,188 C80,188 88,190 95,195 C87,198 77,201 66,205 C66,198 68,192 72,188 Z"),
         (.gluteusMaximus, "M95,195 L99,196 L99,228 C92,238 80,238 71,228 C66,221 64,213 65,206 C76,203 86,199 95,195 Z"),
         (.iliotibialBand, "M62,232 C60,262 63,300 70,328 L73,328 C67,300 65,266 66,240 Z"),
         (.bicepsFemoris, "M66,240 C72,244 77,246 82,246 C84,270 83,300 81,328 C78,331 75,331 73,328 C67,302 63,268 66,240 Z"),
         (.semitendinosus, "M83,246 C88,246 92,244 94,242 C96,268 95,300 91,330 C88,333 85,333 82,330 C84,302 85,272 83,246 Z"),
+        (.semimembranosus, "M94.5,272 C95.5,290 94.5,310 91.5,329 C90,331 88.5,331.5 87.5,331 C89.5,312 91.5,292 94.5,272 Z"),
         (.adductorMagnus, "M95,240 C97,239 98,238 99,236 C99,256 98,274 96,290 C95,276 95,258 95,240 Z"),
+        (.gracilis, "M99,262 C99,284 97,306 94,328 L92.5,328 C94.5,306 96.5,288 97,270 C98,267 98.5,264 99,262 Z"),
         (.soleus, "M73,368 C76,382 82,390 88,390 C93,390 97,384 98,376 C97,390 95,398 93,404 L82,404 C78,394 75,382 73,368 Z"),
         (.gastrocnemius, "M75,340 C79,335 84,334 87,337 L87,384 C82,385 78,380 75,370 C72,360 72,348 75,340 Z"),
         (.gastrocnemius, "M88,337 C92,334 96,336 98,342 C100,354 99,368 96,380 C93,387 90,388 88,386 Z"),
