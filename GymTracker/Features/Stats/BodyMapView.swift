@@ -51,13 +51,15 @@ private struct BodyFigure: View {
                 let fill = region.group.flatMap { trained.contains($0) ? $0.mapColor : nil } ?? Self.idleMuscle
                 context.fill(path, with: .color(fill))
                 // Línea del color de la tarjeta entre músculos vecinos.
-                context.stroke(path, with: .color(Theme.cardBackground), style: StrokeStyle(lineWidth: max(0.75, 1.2 * scale), lineJoin: .round))
+                context.stroke(path, with: .color(Theme.cardBackground), style: StrokeStyle(lineWidth: max(0.55, 0.9 * scale), lineJoin: .round))
             }
         }
     }
 
-    private static let silhouette = Color(.systemGray5)
-    private static let idleMuscle = Color(.systemGray3)
+    // En oscuro, grises azulados más claros que el fondo de la tarjeta: con los grises del
+    // sistema el dibujo se fundía con la tarjeta y no se distinguían los músculos.
+    private static let silhouette = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x33344A) : .systemGray5 })
+    private static let idleMuscle = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x5C5D70) : .systemGray3 })
 }
 
 private extension Path {
@@ -104,6 +106,17 @@ extension MuscleGroup {
         case .fullBody: return Color(hex: 0x94A3B8)
         case .cardio: return Color(hex: 0xFB7185)
         }
+    }
+}
+
+private extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
     }
 }
 

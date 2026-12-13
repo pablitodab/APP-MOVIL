@@ -54,6 +54,10 @@ final class BodyMapTests: XCTestCase {
             Set(BodyMap.Muscle.allCases.filter { $0.group == group })
         }
         XCTAssertEqual(muscles(of: .shoulders), [.anteriorDeltoid, .lateralDeltoid, .posteriorDeltoid])
+        // Bíceps con sus dos cabezas y tríceps con sus tres: el braquial se dibuja, pero en gris.
+        XCTAssertEqual(muscles(of: .biceps), [.bicepsLong, .bicepsShort])
+        XCTAssertEqual(muscles(of: .triceps), [.tricepsLong, .tricepsLateral, .tricepsMedial])
+        XCTAssertNil(BodyMap.Muscle.brachialis.group)
         XCTAssertEqual(muscles(of: .chest), [.upperChest, .lowerChest, .pectoralAbdominal])
         XCTAssertEqual(muscles(of: .trapezius), [.upperTrapezius, .middleTrapezius, .lowerTrapezius])
         XCTAssertTrue(muscles(of: .back).isSuperset(of: [.rhomboids, .teresMinor, .teresMajor]))
